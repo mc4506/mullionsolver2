@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mullion Solver 2</title>
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0284c7" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Mullion" />
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom range slider styling for crisp structural CAD feel */
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type='range']::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+    }
+    .dark input[type='range']::-webkit-slider-runnable-track {
+      background: #334155;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #0284c7;
+      border: 2px solid #ffffff;
+      margin-top: -5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    input[type='range']::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #0369a1;
+    }
+    .dark input[type='range']::-webkit-slider-thumb {
+      background: #38bdf8;
+      border-color: #0f172a;
+    }
+    /* Engineering blueprint subtle grid background */
+    .cad-grid {
+      background-size: 20px 20px;
+      background-image: 
+        linear-gradient(to right, rgba(148, 163, 184, 0.1) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+    }
+    .dark .cad-grid {
+      background-image: 
+        linear-gradient(to right, rgba(51, 65, 85, 0.25) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.25) 1px, transparent 1px);
+    }
+
+    /* Print / Save PDF Styling */
+    @media print {
+      @page {
+        size: auto;
+        margin: 12mm;
+      }
+
+      html,
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-size: 11px !important;
+      }
+
+      /* Hide interactive-only controls */
+      .no-print,
+      input[type='range'],
+      #btn-print,
+      #btn-theme,
+      #btn-decouple-preset,
+      .ratio-btn,
+      .mat-preset:not(.border-sky-400) {
+        display: none !important;
+      }
+
+      /* Show print-only report header */
+      #print-report-header {
+        display: flex !important;
+      }
+
+      /* Force crisp light-mode surfaces & high-contrast borders regardless of dark theme */
+      header,
+      section,
+      details,
+      #diagram-wrapper,
+      .bg-white,
+      .dark\:bg-slate-900,
+      .bg-slate-50,
+      .dark\:bg-slate-800\/50,
+      .dark\:bg-slate-800\/70,
+      .bg-gradient-to-br {
+        background: #ffffff !important;
+        background-image: none !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+        box-shadow: none !important;
+      }
+
+      .text-white,
+      .dark\:text-white,
+      .dark\:text-slate-100,
+      .dark\:text-slate-200,
+      .dark\:text-slate-300,
+      .text-slate-300,
+      .text-slate-400 {
+        color: #0f172a !important;
+      }
+
+      .text-sky-300,
+      .text-sky-400,
+      .dark\:text-sky-400 {
+        color: #0369a1 !important;
+      }
+
+      .text-emerald-300,
+      .dark\:text-emerald-400 {
+        color: #047857 !important;
+      }
+
+      .text-amber-300,
+      .dark\:text-amber-400 {
+        color: #b45309 !important;
+      }
+
+      .text-rose-400,
+      .dark\:text-rose-400 {
+        color: #be123c !important;
+      }
+
+      /* Stack grid cleanly onto Letter/A4 width without clipping */
+      main {
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+
+      main > .grid {
+        display: block !important;
+      }
+
+      aside {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        margin-bottom: 12px !important;
+      }
+
+      aside > section {
+        margin-bottom: 0 !important;
+        padding: 10px !important;
+      }
+
+      /* Prevent page breaks inside cards, cross-sections, and SVG diagrams */
+      section,
+      details,
+      #diagram-wrapper,
+      #section-svg,
+      #beam-svg {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      /* Expand analytical details drawer automatically in print */
+      details > div {
+        display: block !important;
+      }
+
+      /* Style inputs cleanly as inline readouts in print */
+      input[type='number'],
+      select {
+        border: 1px solid #cbd5e1 !important;
+        background: #f8fafc !important;
+        color: #0f172a !important;
+      }
+
+      /* Highlight active shape button cleanly in print */
+      .shape-btn {
+        border: 1px solid #cbd5e1 !important;
+        background: #f8fafc !important;
+        color: #475569 !important;
+      }
+      .shape-btn.border-sky-500 {
+        border: 1.5px solid #0284c7 !important;
+        background: #e0f2fe !important;
+        color: #0369a1 !important;
+        font-weight: 700 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 selection:bg-sky-500 selection:text-white">
+  <!-- Print-Only Structural Report Header -->
+  <div id="print-report-header" class="hidden items-center justify-between border-b-2 border-slate-900 pb-3 mb-4 px-2 pt-1">
+    <div>
+      <div class="text-lg font-bold tracking-tight text-slate-900">Mullion Solver 2 — Structural Analysis Report</div>
+      <div id="print-subtitle" class="text-xs text-slate-600">4-Span Continuous Gerber Beam with Three Internal Hinges &amp; Cantilever Overhang</div>
+    </div>
+    <div class="text-right font-mono text-xs text-slate-700">
+      <div id="print-timestamp">Generated: —</div>
+      <div id="print-unit-badge">Unit System: Imperial (US)</div>
+    </div>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 no-print">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-sky-600 dark:bg-sky-500 flex items-center justify-center text-white shadow-sm">
+          <!-- Structural Beam Icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M5 10l-2 4h4l-2-4zm7 0l-2 4h4l-2-4zm7 0l-2 4h4l-2-4zM8.5 10a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm7 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">Mullion Solver <span class="text-sky-600 dark:text-sky-400">2</span></h1>
+            <span id="header-config-badge" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+              4-Span + 3 Hinges + Cantilever
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Statically Determinate Continuous Beam Deflection &amp; Section Sizing</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Print PDF, Unit Toggle & Theme Toggle -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Print / Save PDF Button -->
+        <button id="btn-print" type="button" title="Print or Save Analysis Report as PDF" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 shadow-sm transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>Print / Save PDF</span>
+        </button>
+
+        <!-- Unit System Switcher -->
+        <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Unit System">
+          <button id="btn-metric" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            Metric (SI)
+          </button>
+          <button id="btn-imperial" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm">
+            Imperial (US)
+          </button>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button id="btn-theme" type="button" title="Toggle Dark/Light Theme" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- LEFT COLUMN: Design Parameters & Controls (4 cols on lg) -->
+      <aside class="lg:col-span-4 space-y-5">
+        
+        <!-- 1. Geometry & Loading Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+              1. Geometry &amp; Load
+            </h2>
+            <button id="btn-decouple-preset" type="button" title="Set a = 0.50·l so Hinge shears V_H1 = V_H2 = 0" class="text-[11px] font-medium px-2 py-1 rounded-lg bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors">
+              Optimal a/l (V<sub>H</sub>=0)
+            </button>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Number of Spans Selector (1 to 4) -->
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Number of Spans (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">N</span>)
+                </label>
+                <span id="label-span-mode" class="text-[11px] font-mono text-sky-600 dark:text-sky-400 font-semibold">4 Spans + 3 Hinges</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="Number of Spans">
+                <button type="button" data-spans="1" class="span-btn px-2 py-1.5 text-xs font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                  1 Span
+                </button>
+                <button type="button" data-spans="2" class="span-btn px-2 py-1.5 text-xs font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                  2 Spans
+                </button>
+                <button type="button" data-spans="3" class="span-btn px-2 py-1.5 text-xs font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                  3 Spans
+                </button>
+                <button type="button" data-spans="4" class="span-btn px-2 py-1.5 text-xs font-mono font-semibold rounded-lg border transition-all bg-sky-50 dark:bg-sky-950/70 border-sky-400 dark:border-sky-600 text-sky-700 dark:text-sky-300 shadow-sm">
+                  4 Spans
+                </button>
+              </div>
+            </div>
+
+            <!-- Span Length l -->
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="input-l" class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Equal Span Length (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">l</span>)
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input id="input-l" type="number" step="0.1" min="0.5" max="100" value="6.0" class="w-20 text-right font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="unit-len text-xs font-mono text-slate-500 w-6">m</span>
+                </div>
+              </div>
+              <input id="slider-l" type="range" min="1" max="30" step="0.1" value="6.0" class="w-full" />
+            </div>
+
+            <!-- Hinge & Cantilever Offset a -->
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="input-a" class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Hinge &amp; Overhang Offset (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">a</span>)
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input id="input-a" type="number" step="0.05" min="0.05" max="95" value="1.5" class="w-20 text-right font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="unit-len text-xs font-mono text-slate-500 w-6">m</span>
+                </div>
+              </div>
+              <input id="slider-a" type="range" min="0.05" max="0.95" step="0.005" value="0.25" class="w-full" />
+              <div class="flex justify-between text-[11px] font-mono text-slate-400 mt-1">
+                <span>0.05·l</span>
+                <span id="label-ratio-al" class="text-sky-600 dark:text-sky-400 font-semibold">a/l = 0.250</span>
+                <span>0.95·l</span>
+              </div>
+            </div>
+
+            <!-- Uniformly Distributed Load w -->
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="input-w" class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Distributed Load (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">w</span>)
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input id="input-w" type="number" step="0.5" min="0.1" max="1000" value="15.0" class="w-20 text-right font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="unit-udl text-xs font-mono text-slate-500 w-11">kN/m</span>
+                </div>
+              </div>
+              <input id="slider-w" type="range" min="1" max="100" step="0.5" value="15.0" class="w-full" />
+            </div>
+
+            <!-- Total Length Summary Badge -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span class="text-slate-500 dark:text-slate-400">Total Beam Length (<span id="label-total-formula" class="font-mono">4l + a</span>):</span>
+              <span id="val-total-length" class="font-mono font-bold text-slate-800 dark:text-slate-200">42.50 ft</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Material Stiffness (E) & Yield Strength (Fy) Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2 mb-3">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            2. Material Properties (E &amp; F<sub>y</sub>)
+          </h2>
+
+          <!-- Quick Material Presets -->
+          <div class="grid grid-cols-2 gap-2 mb-3">
+            <button type="button" data-mat="al6061" class="mat-preset px-2.5 py-2 rounded-xl border text-left transition-all bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-300">
+              <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">6061-T6 Aluminum</div>
+              <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400" data-metric="69 GPa | Fy 240 MPa" data-imperial="10,000 ksi | Fy 35 ksi">10,000 ksi | Fy 35 ksi</div>
+            </button>
+            <button type="button" data-mat="al6063" class="mat-preset px-2.5 py-2 rounded-xl border text-left transition-all bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-300">
+              <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">6063-T5 Aluminum</div>
+              <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400" data-metric="69 GPa | Fy 110 MPa" data-imperial="10,000 ksi | Fy 16 ksi">10,000 ksi | Fy 16 ksi</div>
+            </button>
+            <button type="button" data-mat="steel50" class="mat-preset px-2.5 py-2 rounded-xl border text-left transition-all bg-sky-50/70 dark:bg-sky-950/50 border-sky-400 dark:border-sky-600">
+              <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">50 ksi Steel</div>
+              <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400" data-metric="200 GPa | Fy 345 MPa" data-imperial="29,000 ksi | Fy 50 ksi">29,000 ksi | Fy 50 ksi</div>
+            </button>
+            <button type="button" data-mat="steel36" class="mat-preset px-2.5 py-2 rounded-xl border text-left transition-all bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-300">
+              <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">36 ksi Steel</div>
+              <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400" data-metric="200 GPa | Fy 250 MPa" data-imperial="29,000 ksi | Fy 36 ksi">29,000 ksi | Fy 36 ksi</div>
+            </button>
+          </div>
+
+          <div class="space-y-2.5 pt-1">
+            <div class="flex justify-between items-center">
+              <label for="input-e" class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Young's Modulus (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">E</span>)
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input id="input-e" type="number" step="1" min="1" max="100000" value="29000" class="w-24 text-right font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <span class="unit-mod text-xs font-mono text-slate-500 w-9">ksi</span>
+              </div>
+            </div>
+
+            <div class="flex justify-between items-center">
+              <label for="input-fy" class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                Yield Strength (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">F<sub>y</sub></span>)
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input id="input-fy" type="number" step="1" min="1" max="2000" value="50" class="w-24 text-right font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <span class="unit-stress text-xs font-mono text-slate-500 w-9">ksi</span>
+              </div>
+            </div>
+
+            <div class="flex justify-between items-center">
+              <label for="input-omega" class="text-xs font-medium text-slate-600 dark:text-slate-400" title="Allowable Bending Stress Safety Factor (ASD F_b = F_y / Omega_b, e.g., 1.67 for Steel, 1.65 for Aluminum)">
+                Bending Safety Factor (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">&Omega;<sub>b</sub></span>)
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input id="input-omega" type="number" step="0.01" min="1.0" max="5.0" value="1.67" class="w-24 text-right font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                <span class="text-xs font-mono text-slate-400 w-9 text-left">ASD</span>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span class="text-slate-500 dark:text-slate-400">Allowable Bending Stress (<span class="font-mono">F<sub>b</sub> = F<sub>y</sub>/&Omega;<sub>b</sub></span>):</span>
+              <span id="val-fb-allow" class="font-mono font-bold text-indigo-600 dark:text-indigo-400">29.94 ksi</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Deflection Limit & Criterion Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2 mb-4">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            3. Target Deflection Criterion
+          </h2>
+
+          <div class="space-y-4">
+            <!-- Allowable Deflection Input -->
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label for="input-yallow" class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Allowable Deflection (<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">y<sub>allow</sub></span>)
+                </label>
+                <div class="flex items-center gap-1.5">
+                  <input id="input-yallow" type="number" step="0.01" min="0.001" max="500" value="0.686" class="w-20 text-right font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="unit-defl text-xs font-mono text-slate-500 w-7">in</span>
+                </div>
+              </div>
+              <input id="slider-yallow" type="range" min="0.05" max="4.0" step="0.01" value="0.686" class="w-full" />
+              <!-- Deflection Limit Presets (Architectural / Curtain-Wall & Structural) -->
+              <div class="mt-2.5 space-y-1.5">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-slate-500 dark:text-slate-400">Deflection Limit Preset:</span>
+                  <span id="label-defl-preset" class="font-mono font-semibold text-sky-600 dark:text-sky-400">l/175 = 0.686 in</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Deflection Limit Presets">
+                  <button type="button" data-defl-preset="l175" class="ratio-btn px-2 py-1.5 text-[11px] font-mono font-semibold rounded-lg border transition-all bg-sky-50 dark:bg-sky-950/70 border-sky-400 dark:border-sky-600 text-sky-700 dark:text-sky-300">
+                    l / 175
+                  </button>
+                  <button type="button" data-defl-preset="l240p025" class="ratio-btn px-2 py-1.5 text-[11px] font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                    l/240 + 0.25"
+                  </button>
+                  <button type="button" data-defl-preset="l240" class="ratio-btn px-2 py-1.5 text-[11px] font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                    l / 240
+                  </button>
+                  <button type="button" data-defl-preset="l360" class="ratio-btn px-2 py-1.5 text-[11px] font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                    l / 360
+                  </button>
+                  <button type="button" data-defl-preset="custom" class="ratio-btn col-span-2 px-2 py-1.5 text-[11px] font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                    Custom Limit
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Evaluation Location Criterion -->
+            <div>
+              <label for="select-criterion" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
+                Governing Deflection Criterion
+              </label>
+              <select id="select-criterion" class="w-full text-xs font-medium px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <option value="global">Global Max |y(x)| across entire beam</option>
+                <option id="opt-midspan" value="midspan">Max Interior Span |y(x)| (0 ≤ x ≤ 4l)</option>
+                <option id="opt-tip" value="tip">Cantilever Tip Deflection |y(4l + a)|</option>
+                <option value="specific">Specific Position x along beam</option>
+              </select>
+            </div>
+
+            <!-- Specific x-position slider (shown only when criterion == specific) -->
+            <div id="specific-x-container" class="hidden pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex justify-between items-center mb-1">
+                <label for="slider-xspec" class="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Target Location (<span class="font-mono font-semibold">x</span>)
+                </label>
+                <span id="label-xspec" class="text-xs font-mono font-semibold text-sky-600 dark:text-sky-400">9.75 m</span>
+              </div>
+              <input id="slider-xspec" type="range" min="0" max="1" step="0.002" value="0.5" class="w-full" />
+            </div>
+          </div>
+        </section>
+
+      </aside>
+
+      <!-- RIGHT COLUMN: Primary Results, Beam Schematic & Diagrams (8 cols on lg) -->
+      <div class="lg:col-span-8 space-y-6">
+        
+        <!-- HERO RESULT BANNER: Required Moment of Inertia & Section Check -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 text-white">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div>
+                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-medium mb-2">
+                  <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+                  Required Second Moment of Area
+                </div>
+                <div class="flex items-baseline gap-3 flex-wrap">
+                  <span class="text-sm font-mono text-slate-400">I<sub>req</sub> =</span>
+                  <span id="res-ireq-primary" class="text-3xl sm:text-4xl font-mono font-bold tracking-tight text-white">4,842.1</span>
+                  <span id="res-ireq-unit" class="text-base sm:text-lg font-mono font-semibold text-sky-400">cm⁴</span>
+                </div>
+                <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-slate-300">
+                  <span id="res-ireq-secondary">4.842 × 10⁷ mm⁴</span>
+                  <span class="text-slate-600">|</span>
+                  <span id="res-ei-req">EI<sub>req</sub> = 9,684.2 kN·m²</span>
+                  <span class="text-slate-600">|</span>
+                  <span id="res-sx-req" class="text-amber-300">S<sub>x,req</sub> = —</span>
+                </div>
+              </div>
+
+              <!-- Governing Point Details Card -->
+              <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-4 min-w-[230px]">
+                <div class="text-[11px] uppercase tracking-wider text-slate-300 font-semibold mb-1.5">Governing Deflection State</div>
+                <div class="space-y-1 text-xs font-mono">
+                  <div class="flex justify-between gap-4">
+                    <span class="text-slate-400">Critical x:</span>
+                    <span id="res-crit-x" class="font-semibold text-white">2.53 m</span>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <span class="text-slate-400">Region:</span>
+                    <span id="res-crit-region" class="font-semibold text-sky-300">Span 1 (A–B)</span>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <span class="text-slate-400">Direction:</span>
+                    <span id="res-crit-dir" class="font-semibold text-emerald-300">Downward (+y)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trial Section Verification Strip -->
+          <div class="p-5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+                  Section Verification &amp; Cross-Section Calculator
+                </h3>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Select a structural profile and enter dimensions to verify Deflection (I<sub>x</sub>) and Bending Stress (f<sub>b</sub> &le; F<sub>b</sub>)</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                <div id="badge-utilization" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  DEFL: 96.8% PASS
+                </div>
+                <div id="badge-stress-util" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  STRESS: —
+                </div>
+              </div>
+            </div>
+
+            <!-- Shape Selector Pills -->
+            <div id="shape-selector" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5" role="group" aria-label="Cross-Section Shape">
+              <button type="button" data-shape="manual" class="shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-semibold bg-white dark:bg-slate-900 border-sky-500 text-sky-700 dark:text-sky-300 shadow-sm">
+                Direct I<sub>x</sub>
+              </button>
+              <button type="button" data-shape="ishape" class="shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-medium bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                I-Shape
+              </button>
+              <button type="button" data-shape="tshape" class="shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-medium bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                T-Shape
+              </button>
+              <button type="button" data-shape="cchannel" class="shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-medium bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                C-Channel
+              </button>
+              <button type="button" data-shape="rectbar" class="shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-medium bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                Rect Bar
+              </button>
+              <button type="button" data-shape="rectpipe" class="shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-medium bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                Rect Pipe
+              </button>
+              <button type="button" data-shape="circpipe" class="shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-medium bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300">
+                Circ Pipe
+              </button>
+            </div>
+
+            <!-- Interactive Cross-Section Workspace: Live SVG + Dimension Inputs + Results -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+              <!-- Live Cross-Section SVG Preview -->
+              <div class="md:col-span-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex flex-col items-center justify-between cad-grid">
+                <div class="w-full flex items-center justify-between text-[10px] font-mono text-slate-400">
+                  <span id="sec-svg-title">DIRECT INPUT</span>
+                  <span class="text-amber-600 dark:text-amber-400">--- N.A. (x-x)</span>
+                </div>
+                <svg id="section-svg" class="w-full max-w-[200px] h-[165px] my-1" viewBox="0 0 220 190" preserveAspectRatio="xMidYMid meet">
+                  <!-- Populated dynamically by JavaScript -->
+                </svg>
+                <div id="sec-centroid-label" class="text-[11px] font-mono text-slate-500 dark:text-slate-400 text-center">
+                  Centroid y&#772; = symmetric
+                </div>
+              </div>
+
+              <!-- Dimension Inputs & Computed Section Properties -->
+              <div class="md:col-span-8 flex flex-col justify-between gap-3">
+                <!-- Dynamic Dimension Inputs Grid -->
+                <div id="section-inputs-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <!-- Populated dynamically based on selected shape -->
+                </div>
+
+                <!-- Geometry Validation Warning Banner (Hidden when valid) -->
+                <div id="sec-warning" class="hidden px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-medium flex items-center gap-2">
+                  <svg class="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <span id="sec-warning-text">Invalid wall thickness.</span>
+                </div>
+
+                <!-- Computed Section Properties & Deflection Check Summary -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 font-mono">
+                  <div>
+                    <div class="text-[10px] uppercase text-slate-400">I<sub>provided</sub> (I<sub>x</sub>)</div>
+                    <div id="res-iprov" class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-0.5">5,000.0 cm⁴</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] uppercase text-slate-400">Actual Defl. y<sub>act</sub></div>
+                    <div id="res-y-actual" class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-0.5">14.53 mm</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] uppercase text-slate-400">Bending Stress f<sub>b</sub></div>
+                    <div id="res-fb-actual" class="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">—</div>
+                  </div>
+                  <div>
+                    <div class="text-[10px] uppercase text-slate-400">S<sub>x</sub> / Area</div>
+                    <div id="res-sx-area" class="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mt-0.5">—</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- REACTIONS & HINGE FORCES SUMMARY GRID -->
+        <section id="reactions-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Support R<sub>A</sub> (x=0)</div>
+            <div id="val-ra" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Support R<sub>B</sub> (x=l)</div>
+            <div id="val-rb" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+          </div>
+          <div id="card-rc" class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Support R<sub>C</sub> (x=2l)</div>
+            <div id="val-rc" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+          </div>
+          <div id="card-rd" class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Support R<sub>D</sub> (x=3l)</div>
+            <div id="val-rd" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+          </div>
+          <div id="card-re" class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Support R<sub>E</sub> (x=4l)</div>
+            <div id="val-re" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+          </div>
+          <div id="card-vh1" class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 shadow-sm">
+            <div class="text-[11px] font-mono text-amber-600 dark:text-amber-400">Hinge V<sub>H1</sub> (l+a)</div>
+            <div id="val-vh1" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+            <div id="val-mh1" class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">M(H₁) = 0.000</div>
+          </div>
+          <div id="card-vh2" class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 shadow-sm">
+            <div class="text-[11px] font-mono text-amber-600 dark:text-amber-400">Hinge V<sub>H2</sub> (2l+a)</div>
+            <div id="val-vh2" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+            <div id="val-mh2" class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">M(H₂) = 0.000</div>
+          </div>
+          <div id="card-vh3" class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-amber-200/80 dark:border-amber-900/60 shadow-sm">
+            <div class="text-[11px] font-mono text-amber-600 dark:text-amber-400">Hinge V<sub>H3</sub> (3l+a)</div>
+            <div id="val-vh3" class="text-sm font-mono font-bold text-slate-900 dark:text-white mt-0.5">—</div>
+            <div id="val-mh3" class="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">M(H₃) = 0.000</div>
+          </div>
+        </section>
+
+        <!-- INTERACTIVE BEAM SCHEMATIC & SYNCHRONIZED DIAGRAMS -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Interactive Structural Diagrams (Evaluated at I<sub>req</sub>)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Hover or scrub along any diagram to inspect exact V(x), M(x), and y(x)</p>
+            </div>
+            <!-- Live Crosshair Readout Pill -->
+            <div id="hover-readout" class="flex flex-wrap items-center gap-3 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono">
+              <span class="text-slate-500 dark:text-slate-400">x = <strong id="probe-x" class="text-slate-900 dark:text-white">0.00 m</strong></span>
+              <span class="text-slate-400">|</span>
+              <span class="text-sky-600 dark:text-sky-400">y = <strong id="probe-y">0.00 mm</strong></span>
+              <span class="text-slate-400">|</span>
+              <span class="text-rose-600 dark:text-rose-400">M = <strong id="probe-m">0.0 kN·m</strong></span>
+              <span class="text-slate-400">|</span>
+              <span class="text-indigo-600 dark:text-indigo-400">V = <strong id="probe-v">0.0 kN</strong></span>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Container -->
+          <div id="diagram-wrapper" class="relative w-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 cad-grid select-none touch-none">
+            <svg id="beam-svg" class="w-full h-auto block" viewBox="0 0 920 690" preserveAspectRatio="xMidYMid meet">
+              <!-- Populated dynamically by JavaScript -->
+            </svg>
+          </div>
+        </section>
+
+        <!-- ANALYTICAL FORMULAS & PEAK SUMMARY -->
+        <details class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm group">
+          <summary class="px-5 py-4 cursor-pointer flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 select-none">
+            <span>Governing Analytical Equations &amp; Peak Extremes</span>
+            <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </summary>
+          <div class="px-5 pb-5 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs space-y-3 text-slate-600 dark:text-slate-400">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-[11px]">
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+                <div class="font-semibold text-slate-800 dark:text-slate-200 mb-1">Integration Constants</div>
+                <div>EI·θ<sub>A</sub> = <span id="eq-eitha">0</span></div>
+                <div id="row-eq-d1">EI·Δθ<sub>1</sub> = <span id="eq-eid1">0</span></div>
+                <div id="row-eq-d2">EI·Δθ<sub>2</sub> = <span id="eq-eid2">0</span></div>
+                <div id="row-eq-d3">EI·Δθ<sub>3</sub> = <span id="eq-eid3">0</span></div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+                <div class="font-semibold text-slate-800 dark:text-slate-200 mb-1">Peak Bending Moments</div>
+                <div>M<sub>max,sag</sub> = <span id="eq-msag">0</span></div>
+                <div>M<sub>min,hog</sub> = <span id="eq-mhog">0</span></div>
+                <div id="eq-hinge-zero">M(H<sub>1</sub>) = M(H<sub>2</sub>) = M(H<sub>3</sub>) = 0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+                <div class="font-semibold text-slate-800 dark:text-slate-200 mb-1">Peak Shear &amp; Tip</div>
+                <div>V<sub>max</sub> = <span id="eq-vmax">0</span></div>
+                <div>y<sub>tip</sub>(<span id="eq-ytip-loc">4l+a</span>) = <span id="eq-ytip">0</span></div>
+                <div>I<sub>req</sub> = |EI·y<sub>crit</sub>| / (E·y<sub>allow</sub>)</div>
+              </div>
+            </div>
+            <p id="eq-kinematics-note" class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              <strong>Note on Gerber Hinge Kinematics:</strong> Internal hinges at <span class="font-mono">x = l + a</span>, <span class="font-mono">x = 2l + a</span>, and <span class="font-mono">x = 3l + a</span> enforce zero bending moment (<span class="font-mono">M = 0</span>) while permitting slope discontinuities (<span class="font-mono">Δθ<sub>1</sub>, Δθ<sub>2</sub>, Δθ<sub>3</sub></span>), visible as sharp angular kinks in the deflected shape <span class="font-mono">y(x)</span>.
+            </p>
+          </div>
+        </details>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Unit Conversion Constants
+      const M_TO_FT = 3.280839895;
+      const FT_TO_M = 1 / M_TO_FT;
+      const KNM_TO_KIPFT = 0.0685217659; // 1 kN/m = 0.06852177 kip/ft
+      const KIPFT_TO_KNM = 1 / KNM_TO_KIPFT;
+      const GPA_TO_KSI = 145.0377377;
+      const KSI_TO_GPA = 1 / GPA_TO_KSI;
+      const MM_TO_IN = 0.0393700787;
+      const IN_TO_MM = 1 / MM_TO_IN;
+      const CM4_TO_IN4 = 0.0240250961; // 1 cm^4 = 0.0240251 in^4
+      const IN4_TO_CM4 = 1 / CM4_TO_IN4;
+      const CM3_TO_IN3 = 0.0610237441;
+      const CM2_TO_IN2 = 0.15500031;
+      const KN_TO_KIP = 0.224808943;
+      const KNM2_TO_KIPFT2 = 0.224808943 * M_TO_FT * M_TO_FT;
+      const MPA_TO_KSI = 0.1450377377; // 1 MPa = 0.1450377 ksi
+      const KSI_TO_MPA = 1 / MPA_TO_KSI;
+
+      // =========================================================================
+      // APPLICATION STATE (Stored internally in consistent SI base units:
+      // l, a in meters [m]; w in [kN/m]; E in [GPa]; Fy in [MPa]; y_allow in [mm];
+      // all section dimensions stored in millimeters [mm])
+      // Defaults configured for Imperial US Customary (l = 10 ft, a = 2.5 ft,
+      // w = 0.25 kip/ft, E = 29,000 ksi, Fy = 50 ksi, Rect Pipe 2.5" x 6" x 1/8")
+      // =========================================================================
+      const state = {
+        unitSystem: 'imperial',     // 'metric' | 'imperial' (Imperial default)
+        numSpans: 4,                // 1, 2, 3, or 4 spans (N=1: single span + cantilever, N>1: Gerber beam with N-1 hinges)
+        l: 10.0 * FT_TO_M,          // 10.0 ft in meters (3.048 m)
+        aRatio: 0.25,               // a / l = 0.25 -> a = 2.5 ft
+        w: 0.25 * KIPFT_TO_KNM,     // 0.25 kip/ft in kN/m (3.64847 kN/m)
+        E_GPa: 29000 * KSI_TO_GPA,  // 29,000 ksi in GPa (199.948 GPa)
+        Fy_MPa: 50 * KSI_TO_MPA,    // 50 ksi in MPa (344.738 MPa)
+        omegaB: 1.67,               // Allowable stress safety factor (ASD)
+        deflPreset: 'l175',         // 'l175' | 'l240p025' | 'l240' | 'l360' | 'custom'
+        yAllow_mm: (10.0 * 12 / 175) * IN_TO_MM, // l / 175 = 0.6857 in (17.417 mm)
+        criterion: 'global',        // 'global' | 'midspan' | 'tip' | 'specific'
+        xSpecRatio: 0.5,            // fraction of total length L_total
+        iTrial_cm4: 15.0 * IN4_TO_CM4, // 15.0 in^4 (used when shape === 'manual')
+        shape: 'rectpipe',          // 'manual' | 'ishape' | 'tshape' | 'cchannel' | 'rectbar' | 'rectpipe' | 'circpipe'
+        dims: {
+          // I-Shape & C-Channel (mm) -> defaults: 6" x 3" x 0.25" x 0.18"
+          d: 6.0 * IN_TO_MM,
+          bf: 3.0 * IN_TO_MM,
+          tf: 0.25 * IN_TO_MM,
+          tw: 0.18 * IN_TO_MM,
+          // T-Shape (mm) -> defaults: 6" x 4" x 0.25" x 0.25"
+          td: 6.0 * IN_TO_MM,
+          tbf: 4.0 * IN_TO_MM,
+          ttf: 0.25 * IN_TO_MM,
+          ttw: 0.25 * IN_TO_MM,
+          // Rectangular Bar (mm) -> defaults: 1.5" x 6"
+          rb: 1.5 * IN_TO_MM,
+          rh: 6.0 * IN_TO_MM,
+          // Rectangular Pipe / Curtain-Wall Mullion (mm) -> defaults: 2.5" x 6.0" x 0.125"
+          pB: 2.5 * IN_TO_MM,
+          pH: 6.0 * IN_TO_MM,
+          pt: 0.125 * IN_TO_MM,
+          // Circular Pipe / Round HSS (mm) -> defaults: 4.5" OD x 0.188" wall
+          cD: 4.5 * IN_TO_MM,
+          ct: 0.188 * IN_TO_MM,
+        },
+        hoverX: null,               // hovered x in meters (null when not hovering)
+      };
+
+      // Material Presets (ADM 1.65 for Aluminum alloys, AISC 1.67 for Structural Steel)
+      const MATERIALS = {
+        al6061: { GPa: 10000 * KSI_TO_GPA, Fy_MPa: 35 * KSI_TO_MPA, omegaB: 1.65 },
+        al6063: { GPa: 10000 * KSI_TO_GPA, Fy_MPa: 16 * KSI_TO_MPA, omegaB: 1.65 },
+        steel50: { GPa: 29000 * KSI_TO_GPA, Fy_MPa: 50 * KSI_TO_MPA, omegaB: 1.67 },
+        steel36: { GPa: 29000 * KSI_TO_GPA, Fy_MPa: 36 * KSI_TO_MPA, omegaB: 1.67 },
+      };
+
+      // =========================================================================
+      // DOM ELEMENT REFERENCES
+      // =========================================================================
+      const els = {
+        btnPrint: document.getElementById('btn-print'),
+        printSubtitle: document.getElementById('print-subtitle'),
+        printTimestamp: document.getElementById('print-timestamp'),
+        printUnitBadge: document.getElementById('print-unit-badge'),
+        headerConfigBadge: document.getElementById('header-config-badge'),
+        btnMetric: document.getElementById('btn-metric'),
+        btnImperial: document.getElementById('btn-imperial'),
+        btnTheme: document.getElementById('btn-theme'),
+        btnDecouple: document.getElementById('btn-decouple-preset'),
+
+        spanBtns: document.querySelectorAll('.span-btn'),
+        labelSpanMode: document.getElementById('label-span-mode'),
+        labelTotalFormula: document.getElementById('label-total-formula'),
+        inputL: document.getElementById('input-l'),
+        sliderL: document.getElementById('slider-l'),
+        inputA: document.getElementById('input-a'),
+        sliderA: document.getElementById('slider-a'),
+        labelRatioAL: document.getElementById('label-ratio-al'),
+        inputW: document.getElementById('input-w'),
+        sliderW: document.getElementById('slider-w'),
+        valTotalLength: document.getElementById('val-total-length'),
+
+        inputE: document.getElementById('input-e'),
+        inputFy: document.getElementById('input-fy'),
+        inputOmega: document.getElementById('input-omega'),
+        valFbAllow: document.getElementById('val-fb-allow'),
+        matPresets: document.querySelectorAll('.mat-preset'),
+
+        inputYAllow: document.getElementById('input-yallow'),
+        sliderYAllow: document.getElementById('slider-yallow'),
+        labelDeflPreset: document.getElementById('label-defl-preset'),
+        ratioBtns: document.querySelectorAll('.ratio-btn'),
+        selectCriterion: document.getElementById('select-criterion'),
+        optMidspan: document.getElementById('opt-midspan'),
+        optTip: document.getElementById('opt-tip'),
+        specificXContainer: document.getElementById('specific-x-container'),
+        sliderXSpec: document.getElementById('slider-xspec'),
+        labelXSpec: document.getElementById('label-xspec'),
+
+        resIReqPrimary: document.getElementById('res-ireq-primary'),
+        resIReqUnit: document.getElementById('res-ireq-unit'),
+        resIReqSecondary: document.getElementById('res-ireq-secondary'),
+        resEIReq: document.getElementById('res-ei-req'),
+        resSxReq: document.getElementById('res-sx-req'),
+        resCritX: document.getElementById('res-crit-x'),
+        resCritRegion: document.getElementById('res-crit-region'),
+        resCritDir: document.getElementById('res-crit-dir'),
+
+        shapeBtns: document.querySelectorAll('.shape-btn'),
+        secSvgTitle: document.getElementById('sec-svg-title'),
+        sectionSvg: document.getElementById('section-svg'),
+        secCentroidLabel: document.getElementById('sec-centroid-label'),
+        sectionInputsGrid: document.getElementById('section-inputs-grid'),
+        secWarning: document.getElementById('sec-warning'),
+        secWarningText: document.getElementById('sec-warning-text'),
+        resIProv: document.getElementById('res-iprov'),
+        resYActual: document.getElementById('res-y-actual'),
+        resFbActual: document.getElementById('res-fb-actual'),
+        resSxArea: document.getElementById('res-sx-area'),
+        badgeUtilization: document.getElementById('badge-utilization'),
+        badgeStressUtil: document.getElementById('badge-stress-util'),
+
+        valRA: document.getElementById('val-ra'),
+        valRB: document.getElementById('val-rb'),
+        cardRC: document.getElementById('card-rc'),
+        valRC: document.getElementById('val-rc'),
+        cardRD: document.getElementById('card-rd'),
+        valRD: document.getElementById('val-rd'),
+        cardRE: document.getElementById('card-re'),
+        valRE: document.getElementById('val-re'),
+        cardVH1: document.getElementById('card-vh1'),
+        valVH1: document.getElementById('val-vh1'),
+        cardVH2: document.getElementById('card-vh2'),
+        valVH2: document.getElementById('val-vh2'),
+        cardVH3: document.getElementById('card-vh3'),
+        valVH3: document.getElementById('val-vh3'),
+        valMH1: document.getElementById('val-mh1'),
+        valMH2: document.getElementById('val-mh2'),
+        valMH3: document.getElementById('val-mh3'),
+
+        probeX: document.getElementById('probe-x'),
+        probeY: document.getElementById('probe-y'),
+        probeM: document.getElementById('probe-m'),
+        probeV: document.getElementById('probe-v'),
+        beamSvg: document.getElementById('beam-svg'),
+
+        eqEIThA: document.getElementById('eq-eitha'),
+        rowEqD1: document.getElementById('row-eq-d1'),
+        eqEID1: document.getElementById('eq-eid1'),
+        rowEqD2: document.getElementById('row-eq-d2'),
+        eqEID2: document.getElementById('eq-eid2'),
+        rowEqD3: document.getElementById('row-eq-d3'),
+        eqEID3: document.getElementById('eq-eid3'),
+        eqMSag: document.getElementById('eq-msag'),
+        eqMHog: document.getElementById('eq-mhog'),
+        eqHingeZero: document.getElementById('eq-hinge-zero'),
+        eqVMax: document.getElementById('eq-vmax'),
+        eqYTipLoc: document.getElementById('eq-ytip-loc'),
+        eqYTip: document.getElementById('eq-ytip'),
+        eqKinematicsNote: document.getElementById('eq-kinematics-note'),
+      };
+
+      // =========================================================================
+      // ALLOWABLE DEFLECTION PRESET CALCULATOR
+      // =========================================================================
+      function applyDeflectionPreset() {
+        const l_mm = state.l * 1000;
+        if (state.deflPreset === 'l175') {
+          state.yAllow_mm = l_mm / 175;
+        } else if (state.deflPreset === 'l240p025') {
+          // l/240 + 0.25 inches (0.25 in = 6.35 mm)
+          state.yAllow_mm = l_mm / 240 + 0.25 * IN_TO_MM;
+        } else if (state.deflPreset === 'l240') {
+          state.yAllow_mm = l_mm / 240;
+        } else if (state.deflPreset === 'l360') {
+          state.yAllow_mm = l_mm / 360;
+        }
+      }
+
+      // =========================================================================
+      // SYNC INPUT CONTROLS WITH INTERNAL STATE
+      // =========================================================================
+      function syncInputsFromState() {
+        const metric = isMetric();
+        const N = state.numSpans;
+        const numHinges = N - 1;
+
+        // Keep allowable deflection synced if a span-dependent preset is active
+        applyDeflectionPreset();
+
+        // Update Span Count Buttons & Mode Labels
+        els.spanBtns.forEach((btn) => {
+          const isActive = parseInt(btn.dataset.spans, 10) === N;
+          btn.className = isActive
+            ? 'span-btn px-2 py-1.5 text-xs font-mono font-semibold rounded-lg border transition-all bg-sky-50 dark:bg-sky-950/70 border-sky-400 dark:border-sky-600 text-sky-700 dark:text-sky-300 shadow-sm'
+            : 'span-btn px-2 py-1.5 text-xs font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300';
+        });
+
+        if (els.labelSpanMode) {
+          els.labelSpanMode.textContent =
+            N === 1
+              ? '1 Span + Cantilever'
+              : `${N} Spans + ${numHinges} Hinge${numHinges > 1 ? 's' : ''}`;
+        }
+        if (els.headerConfigBadge) {
+          els.headerConfigBadge.textContent =
+            N === 1
+              ? '1-Span + Cantilever Overhang'
+              : `${N}-Span + ${numHinges} Hinge${numHinges > 1 ? 's' : ''} + Cantilever`;
+        }
+        if (els.printSubtitle) {
+          els.printSubtitle.textContent =
+            N === 1
+              ? 'Single-Span Simply Supported Beam with Cantilever Overhang'
+              : `${N}-Span Continuous Gerber Beam with ${numHinges} Internal Hinge${numHinges > 1 ? 's' : ''} & Cantilever Overhang`;
+        }
+        if (els.labelTotalFormula) {
+          els.labelTotalFormula.textContent = N === 1 ? 'l + a' : `${N}l + a`;
+        }
+        if (els.btnDecouple) {
+          els.btnDecouple.style.display = N === 1 ? 'none' : '';
+        }
+        if (els.optMidspan) {
+          els.optMidspan.textContent =
+            N === 1
+              ? 'Max Interior Span |y(x)| (0 ≤ x ≤ l)'
+              : `Max Interior Span |y(x)| (0 ≤ x ≤ ${N}l)`;
+        }
+        if (els.optTip) {
+          els.optTip.textContent =
+            N === 1
+              ? 'Cantilever Tip Deflection |y(l + a)|'
+              : `Cantilever Tip Deflection |y(${N}l + a)|`;
+        }
+
+        // Show/hide support & hinge cards for spans 1..4
+        if (els.cardRC) els.cardRC.classList.toggle('hidden', N < 2);
+        if (els.cardRD) els.cardRD.classList.toggle('hidden', N < 3);
+        if (els.cardRE) els.cardRE.classList.toggle('hidden', N < 4);
+        if (els.cardVH1) els.cardVH1.classList.toggle('hidden', N < 2);
+        if (els.cardVH2) els.cardVH2.classList.toggle('hidden', N < 3);
+        if (els.cardVH3) els.cardVH3.classList.toggle('hidden', N < 4);
+
+        // Update static unit labels
+        document.querySelectorAll('.unit-len').forEach((el) => (el.textContent = metric ? 'm' : 'ft'));
+        document.querySelectorAll('.unit-udl').forEach((el) => (el.textContent = metric ? 'kN/m' : 'kip/ft'));
+        document.querySelectorAll('.unit-mod').forEach((el) => (el.textContent = metric ? 'GPa' : 'ksi'));
+        document.querySelectorAll('.unit-stress').forEach((el) => (el.textContent = metric ? 'MPa' : 'ksi'));
+        document.querySelectorAll('.unit-defl').forEach((el) => (el.textContent = metric ? 'mm' : 'in'));
+
+        // Update material preset card subtitles
+        els.matPresets.forEach((btn) => {
+          const sub = btn.querySelector('[data-metric]');
+          if (sub) sub.textContent = metric ? sub.dataset.metric : sub.dataset.imperial;
+        });
+
+        // Populate numeric inputs & sliders in active unit system
+        const lDisp = metric ? state.l : state.l * M_TO_FT;
+        els.inputL.value = lDisp.toFixed(2);
+        els.sliderL.min = metric ? '1' : '3';
+        els.sliderL.max = metric ? '30' : '100';
+        els.sliderL.step = metric ? '0.1' : '0.5';
+        els.sliderL.value = lDisp;
+
+        const aMeters = state.aRatio * state.l;
+        const aDisp = metric ? aMeters : aMeters * M_TO_FT;
+        els.inputA.value = aDisp.toFixed(2);
+        els.sliderA.value = state.aRatio;
+        els.labelRatioAL.textContent = `a/l = ${state.aRatio.toFixed(3)}`;
+
+        const wDisp = metric ? state.w : state.w * KNM_TO_KIPFT;
+        els.inputW.value = wDisp.toFixed(2);
+        els.sliderW.min = metric ? '1' : '0.05';
+        els.sliderW.max = metric ? '100' : '10';
+        els.sliderW.step = metric ? '0.5' : '0.05';
+        els.sliderW.value = wDisp;
+
+        const eDisp = metric ? state.E_GPa : state.E_GPa * GPA_TO_KSI;
+        els.inputE.value = metric ? eDisp.toFixed(1) : Math.round(eDisp);
+
+        const fyDisp = metric ? state.Fy_MPa : state.Fy_MPa * MPA_TO_KSI;
+        els.inputFy.value = metric ? fyDisp.toFixed(1) : fyDisp.toFixed(1);
+        els.inputOmega.value = state.omegaB.toFixed(2);
+
+        const yDisp = metric ? state.yAllow_mm : state.yAllow_mm * MM_TO_IN;
+        els.inputYAllow.value = yDisp.toFixed(metric ? 2 : 3);
+        els.sliderYAllow.min = metric ? '1' : '0.05';
+        els.sliderYAllow.max = metric ? '100' : '4.0';
+        els.sliderYAllow.step = metric ? '0.5' : '0.01';
+        els.sliderYAllow.value = yDisp;
+
+        // Highlight active deflection preset button & display computed formula readout
+        els.ratioBtns.forEach((btn) => {
+          const isActive = btn.dataset.deflPreset === state.deflPreset;
+          const isCustom = btn.dataset.deflPreset === 'custom';
+          const spanClass = isCustom ? 'col-span-2 ' : '';
+          btn.className = isActive
+            ? `ratio-btn ${spanClass}px-2 py-1.5 text-[11px] font-mono font-semibold rounded-lg border transition-all bg-sky-50 dark:bg-sky-950/70 border-sky-400 dark:border-sky-600 text-sky-700 dark:text-sky-300 shadow-sm`
+            : `ratio-btn ${spanClass}px-2 py-1.5 text-[11px] font-mono font-medium rounded-lg border transition-all bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300`;
+        });
+
+        const yFormatted = metric
+          ? `${state.yAllow_mm.toFixed(2)} mm`
+          : `${(state.yAllow_mm * MM_TO_IN).toFixed(3)} in`;
+        const presetLabels = {
+          l175: `l / 175 = ${yFormatted}`,
+          l240p025: metric ? `l/240 + 6.35mm = ${yFormatted}` : `l/240 + 0.25" = ${yFormatted}`,
+          l240: `l / 240 = ${yFormatted}`,
+          l360: `l / 360 = ${yFormatted}`,
+          custom: `Custom = ${yFormatted}`,
+        };
+        if (els.labelDeflPreset) {
+          els.labelDeflPreset.textContent = presetLabels[state.deflPreset] || yFormatted;
+        }
+
+        // Re-render Cross-Section inputs in active unit system
+        renderSectionInputs();
+
+        // Specific X slider visibility & label
+        if (state.criterion === 'specific') {
+          els.specificXContainer.classList.remove('hidden');
+          const L_tot = N * state.l + aMeters;
+          els.labelXSpec.textContent = fmtLen(state.xSpecRatio * L_tot, 2);
+        } else {
+          els.specificXContainer.classList.add('hidden');
+        }
+      }
+
+      // =========================================================================
+      // MAIN UPDATE & RENDER PIPELINE
+      // =========================================================================
+      function updateAll() {
+        const N = state.numSpans;
+        const a = state.aRatio * state.l;
+        const res = solveGerberBeam(state.l, a, state.w, N);
+
+        // Total length
+        els.valTotalLength.textContent = fmtLen(res.L_total, 2);
+
+        // Reactions & Hinge forces
+        els.valRA.textContent = fmtForce(res.reactions[0]);
+        els.valRB.textContent = fmtForce(res.reactions[1]);
+        if (N >= 2) {
+          els.valRC.textContent = fmtForce(res.reactions[2]);
+          els.valVH1.textContent = fmtForce(res.hingeShears[0]);
+          if (els.valMH1) els.valMH1.textContent = `M(H₁) = ${fmtMoment(res.hingeMoments[0], 3)}`;
+        }
+        if (N >= 3) {
+          els.valRD.textContent = fmtForce(res.reactions[3]);
+          els.valVH2.textContent = fmtForce(res.hingeShears[1]);
+          if (els.valMH2) els.valMH2.textContent = `M(H₂) = ${fmtMoment(res.hingeMoments[1], 3)}`;
+        }
+        if (N >= 4) {
+          els.valRE.textContent = fmtForce(res.reactions[4]);
+          els.valVH3.textContent = fmtForce(res.hingeShears[2]);
+          if (els.valMH3) els.valMH3.textContent = `M(H₃) = ${fmtMoment(res.hingeMoments[2], 3)}`;
+        }
+
+        // Display Primary & Secondary I_req + Required Section Modulus Sx_req
+        const E_kNm2 = state.E_GPa * 1e6; // 1 GPa = 1e6 kN/m^2
+        const yAllow_m = Math.max(state.yAllow_mm / 1000, 1e-9);
+        const absEIyCrit = Math.abs(res.critSample.EIy);
+        const EI_req_kNm2 = absEIyCrit / yAllow_m;
+        const I_req_m4 = EI_req_kNm2 / Math.max(E_kNm2, 1e-9);
+        const I_req_cm4 = I_req_m4 * 1e8;
+        const I_req_mm4 = I_req_m4 * 1e12;
+        const I_req_in4 = I_req_cm4 * CM4_TO_IN4;
+
+        const M_max_abs_kNm = Math.max(Math.abs(res.maxSagM), Math.abs(res.minHogM));
+        const Fb_allow_MPa = state.Fy_MPa / Math.max(state.omegaB, 1e-6);
+        const Fb_allow_kNm2 = Fb_allow_MPa * 1000; // 1 MPa = 1000 kN/m^2
+        const Sx_req_m3 = Fb_allow_kNm2 > 1e-9 ? M_max_abs_kNm / Fb_allow_kNm2 : 0;
+        const Sx_req_cm3 = Sx_req_m3 * 1e6;
+        const Sx_req_in3 = Sx_req_cm3 * CM3_TO_IN3;
+
+        if (els.valFbAllow) {
+          els.valFbAllow.textContent = isMetric()
+            ? `${Fb_allow_MPa.toFixed(1)} MPa`
+            : `${(Fb_allow_MPa * MPA_TO_KSI).toFixed(2)} ksi`;
+        }
+
+        if (isMetric()) {
+          els.resIReqPrimary.textContent = I_req_cm4 >= 10000
+            ? Math.round(I_req_cm4).toLocaleString('en-US')
+            : I_req_cm4.toLocaleString('en-US', { maximumFractionDigits: 1 });
+          els.resIReqUnit.textContent = 'cm⁴';
+          els.resIReqSecondary.textContent = `${I_req_mm4.toExponential(3)} mm⁴`;
+          els.resEIReq.textContent = `EI_req = ${EI_req_kNm2.toLocaleString('en-US', { maximumFractionDigits: 1 })} kN·m²`;
+          if (els.resSxReq) els.resSxReq.textContent = `Sx,req = ${Sx_req_cm3.toFixed(2)} cm³`;
+        } else {
+          els.resIReqPrimary.textContent = I_req_in4 >= 1000
+            ? Math.round(I_req_in4).toLocaleString('en-US')
+            : I_req_in4.toLocaleString('en-US', { maximumFractionDigits: 2 });
+          els.resIReqUnit.textContent = 'in⁴';
+          els.resIReqSecondary.textContent = `${I_req_cm4.toLocaleString('en-US', { maximumFractionDigits: 1 })} cm⁴`;
+          const EI_kipft2 = EI_req_kNm2 * KNM2_TO_KIPFT2;
+          els.resEIReq.textContent = `EI_req = ${EI_kipft2.toLocaleString('en-US', { maximumFractionDigits: 0 })} kip·ft²`;
+          if (els.resSxReq) els.resSxReq.textContent = `Sx,req = ${Sx_req_in3.toFixed(2)} in³`;
+        }
+
+        // Critical location info
+        els.resCritX.textContent = fmtLen(res.critSample.x, 2);
+        els.resCritRegion.textContent = getRegionLabel(res.critSample.x, state.l, a, N);
+        if (Math.abs(res.critSample.EIy) < 1e-10) {
+          els.resCritDir.textContent = 'Zero (0)';
+          els.resCritDir.className = 'font-semibold text-slate-300';
+        } else if (res.critSample.EIy > 0) {
+          els.resCritDir.textContent = 'Downward (+y)';
+          els.resCritDir.className = 'font-semibold text-emerald-300';
+        } else {
+          els.resCritDir.textContent = 'Upward (-y)';
+          els.resCritDir.className = 'font-semibold text-amber-300';
+        }
+
+        // Cross-Section Property Calculation & Verification
+        const secInfo = computeCrossSection();
+        renderSectionSvg(secInfo);
+
+        if (secInfo.error) {
+          els.secWarning.classList.remove('hidden');
+          els.secWarningText.textContent = secInfo.error;
+          els.resIProv.textContent = 'Invalid';
+          els.resYActual.textContent = '—';
+          els.resFbActual.textContent = '—';
+          els.resFbActual.className = 'text-xs sm:text-sm font-bold text-amber-600 dark:text-amber-400 mt-0.5';
+          els.resSxArea.textContent = '—';
+          els.badgeUtilization.textContent = 'DEFL: INVALID';
+          els.badgeUtilization.className =
+            'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800';
+          els.badgeStressUtil.textContent = 'STRESS: INVALID';
+          els.badgeStressUtil.className =
+            'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300 dark:border-amber-800';
+        } else {
+          els.secWarning.classList.add('hidden');
+
+          const I_prov_m4 = Math.max(secInfo.Ix_m4, 1e-14);
+          const EI_prov_kNm2 = E_kNm2 * I_prov_m4;
+          const y_actual_m = absEIyCrit / EI_prov_kNm2;
+          const utilization = (I_req_m4 / I_prov_m4) * 100;
+
+          // Format I_provided
+          const iUnit = isMetric() ? 'cm⁴' : 'in⁴';
+          const iScale = isMetric() ? 1 : CM4_TO_IN4;
+          const iProvDisp = secInfo.Ix_cm4 * iScale;
+
+          els.resIProv.textContent = `${iProvDisp.toLocaleString('en-US', { maximumFractionDigits: isMetric() ? 1 : 2 })} ${iUnit}`;
+          els.resYActual.textContent = fmtDefl(y_actual_m, isMetric() ? 2 : 3);
+
+          // Deflection PASS / FAIL Badge
+          if (utilization <= 100.001) {
+            els.badgeUtilization.textContent = `DEFL: ${utilization.toFixed(1)}% PASS`;
+            els.badgeUtilization.className =
+              'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+          } else {
+            els.badgeUtilization.textContent = `DEFL: ${utilization.toFixed(1)}% FAIL`;
+            els.badgeUtilization.className =
+              'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+          }
+
+          // Bending Stress Check (fb = M_max / Sx <= Fb = Fy / Omega_b)
+          if (secInfo.Sx_cm3 !== null && secInfo.Area_cm2 !== null) {
+            if (isMetric()) {
+              els.resSxArea.textContent = `${secInfo.Sx_cm3.toFixed(1)} cm³ / ${secInfo.Area_cm2.toFixed(1)} cm²`;
+            } else {
+              els.resSxArea.textContent = `${(secInfo.Sx_cm3 * CM3_TO_IN3).toFixed(2)} in³ / ${(secInfo.Area_cm2 * CM2_TO_IN2).toFixed(2)} in²`;
+            }
+
+            const Sx_m3 = Math.max(secInfo.Sx_cm3 * 1e-6, 1e-14);
+            const fb_kNm2 = M_max_abs_kNm / Sx_m3;
+            const fb_MPa = fb_kNm2 / 1000;
+            const stressRatioPct = Fb_allow_MPa > 1e-9 ? (fb_MPa / Fb_allow_MPa) * 100 : 9999;
+
+            els.resFbActual.textContent = isMetric()
+              ? `${fb_MPa.toFixed(1)} / ${Fb_allow_MPa.toFixed(1)} MPa`
+              : `${(fb_MPa * MPA_TO_KSI).toFixed(2)} / ${(Fb_allow_MPa * MPA_TO_KSI).toFixed(2)} ksi`;
+
+            if (stressRatioPct <= 100.001) {
+              els.resFbActual.className = 'text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5';
+              els.badgeStressUtil.textContent = `STRESS: ${stressRatioPct.toFixed(1)}% PASS`;
+              els.badgeStressUtil.className =
+                'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+            } else {
+              els.resFbActual.className = 'text-xs sm:text-sm font-bold text-rose-600 dark:text-rose-400 mt-0.5';
+              els.badgeStressUtil.textContent = `STRESS: ${stressRatioPct.toFixed(1)}% FAIL`;
+              els.badgeStressUtil.className =
+                'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800';
+            }
+          } else {
+            els.resSxArea.textContent = 'Direct Iₓ (no Sₓ)';
+            els.resFbActual.textContent = 'N/A (Select Shape)';
+            els.resFbActual.className = 'text-xs font-semibold text-slate-400 mt-0.5';
+            els.badgeStressUtil.textContent = 'STRESS: N/A';
+            els.badgeStressUtil.className =
+              'px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700';
+          }
+        }
+
+        // Analytical Equation Breakdown Drawer
+        const eiUnit = isMetric() ? 'kN·m²' : 'kip·ft²';
+        const eiScale = isMetric() ? 1 : KNM2_TO_KIPFT2;
+        els.eqEIThA.textContent = `${(res.EI_theta_A * eiScale).toFixed(2)} ${eiUnit}`;
+        if (els.rowEqD1) els.rowEqD1.classList.toggle('hidden', N < 2);
+        if (els.rowEqD2) els.rowEqD2.classList.toggle('hidden', N < 3);
+        if (els.rowEqD3) els.rowEqD3.classList.toggle('hidden', N < 4);
+        if (N >= 2) els.eqEID1.textContent = `${(res.EI_delta_thetas[0] * eiScale).toFixed(2)} ${eiUnit}`;
+        if (N >= 3) els.eqEID2.textContent = `${(res.EI_delta_thetas[1] * eiScale).toFixed(2)} ${eiUnit}`;
+        if (N >= 4) els.eqEID3.textContent = `${(res.EI_delta_thetas[2] * eiScale).toFixed(2)} ${eiUnit}`;
+
+        els.eqMSag.textContent = fmtMoment(res.maxSagM, 2);
+        els.eqMHog.textContent = fmtMoment(res.minHogM, 2);
+        if (els.eqHingeZero) {
+          if (N === 1) {
+            els.eqHingeZero.textContent = 'No internal hinges (N = 1)';
+          } else {
+            const hTerms = Array.from({ length: N - 1 }, (_, i) => `M(H_${i + 1})`).join(' = ');
+            els.eqHingeZero.textContent = `${hTerms} = 0`;
+          }
+        }
+        els.eqVMax.textContent = fmtForce(res.maxAbsV, 2);
+        if (els.eqYTipLoc) {
+          els.eqYTipLoc.textContent = N === 1 ? 'l+a' : `${N}l+a`;
+        }
+        const yTip_m = EI_req_kNm2 > 1e-12 ? res.EIy_tip / EI_req_kNm2 : 0;
+        els.eqYTip.textContent = fmtDefl(yTip_m, isMetric() ? 2 : 3);
+
+        if (els.eqKinematicsNote) {
+          if (N === 1) {
+            els.eqKinematicsNote.innerHTML =
+              '<strong>Note on Single-Span + Cantilever Kinematics:</strong> With <span class="font-mono">N = 1</span>, the beam is simply supported at <span class="font-mono">A (x = 0)</span> and <span class="font-mono">B (x = l)</span> with a continuous overhang of length <span class="font-mono">a</span> to the free tip <span class="font-mono">x = l + a</span>, producing a smooth elastic deflection curve with zero slope discontinuities.';
+          } else {
+            const hPos = Array.from({ length: N - 1 }, (_, i) => `<span class="font-mono">x = ${i === 0 ? '' : i + 1}l + a</span>`).join(', ');
+            const dThetas = Array.from({ length: N - 1 }, (_, i) => `Δθ<sub>${i + 1}</sub>`).join(', ');
+            els.eqKinematicsNote.innerHTML =
+              `<strong>Note on Gerber Hinge Kinematics:</strong> Internal hinges at ${hPos} enforce zero bending moment (<span class="font-mono">M = 0</span>) while permitting slope discontinuities (<span class="font-mono">${dThetas}</span>), visible as sharp angular kinks in the deflected shape <span class="font-mono">y(x)</span>.`;
+          }
+        }
+
+        // Update Probe Readout (defaults to critical x if not hovering)
+        const probeX_m = state.hoverX !== null ? Math.min(state.hoverX, res.L_total) : res.critSample.x;
+        updateProbeReadout(res, probeX_m, EI_req_kNm2);
+
+        // Render Interactive SVG Diagrams
+        renderBeamDiagrams(res, EI_req_kNm2, probeX_m);
+      }
+
+      function updateProbeReadout(res, x_m, EI_req_kNm2) {
+        const y_m = EI_req_kNm2 > 1e-12 ? res.evalEIy(x_m) / EI_req_kNm2 : 0;
+        const M_kNm = res.evalM(x_m);
+        const V_kN = res.evalV(x_m);
+        els.probeX.textContent = fmtLen(x_m, 2);
+        els.probeY.textContent = fmtDefl(y_m, isMetric() ? 2 : 3);
+        els.probeM.textContent = fmtMoment(M_kNm, 2);
+        els.probeV.textContent = fmtForce(V_kN, 2);
+      }
+
+      // =========================================================================
+      // UNIT HELPERS & FORMATTERS
+      // =========================================================================
+      function isMetric() {
+        return state.unitSystem === 'metric';
+      }
+
+      function fmtLen(val_m, decimals = 2) {
+        if (isMetric()) return `${val_m.toFixed(decimals)} m`;
+        return `${(val_m * M_TO_FT).toFixed(decimals)} ft`;
+      }
+
+      function fmtForce(val_kN, decimals = 2) {
+        if (isMetric()) return `${val_kN.toFixed(decimals)} kN`;
+        return `${(val_kN * KN_TO_KIP).toFixed(decimals)} kip`;
+      }
+
+      function fmtMoment(val_kNm, decimals = 2) {
+        if (isMetric()) return `${val_kNm.toFixed(decimals)} kN·m`;
+        return `${(val_kNm * KNM2_TO_KIPFT2).toFixed(decimals)} kip·ft`;
+      }
+
+      function fmtDefl(val_m, decimals = 2) {
+        if (isMetric()) return `${(val_m * 1000).toFixed(decimals)} mm`;
+        return `${(val_m * 1000 * MM_TO_IN).toFixed(decimals)} in`;
+      }
+
+      function getRegionLabel(x, l, a, N = state.numSpans) {
+        const labels = ['A–B', 'B–C', 'C–D', 'D–E'];
+        const supNames = ['B', 'C', 'D', 'E'];
+        for (let i = 1; i <= N; i++) {
+          if (x < i * l - 1e-9) return `Span ${i} (${labels[i - 1]})`;
+        }
+        return `Cantilever (${supNames[N - 1]}–Tip)`;
+      }
+
+      // =========================================================================
+      // GENERALIZED N-SPAN GERBER BEAM SOLVER (N = 1..4 Spans + Overhang)
+      // N = 1: Standard simply supported span (0..l) + cantilever overhang (l..l+a)
+      // N = 2..4: N equal spans of l, N-1 internal hinges at k*l + a, overhang a
+      // =========================================================================
+      function macaulay(x, c, n) {
+        const diff = x - c;
+        if (diff <= 0) return 0;
+        return Math.pow(diff, n);
+      }
+
+      function solveGerberBeam(l, a, w, N = 4) {
+        const L_total = N * l + a;
+        const lm = l - a; // Distance from hinge to adjacent support (l - a)
+        const numHinges = N - 1;
+
+        const reactions = new Array(N + 1).fill(0); // R_0 (R_A) .. R_N
+        const hingeShears = new Array(numHinges).fill(0); // V_H1 .. V_H(N-1)
+
+        if (N === 1) {
+          // Standard single-span simply supported beam (A at 0, B at l) with overhang a
+          // Moments about B (x = l): R_A * l - w * (l + a) * ((l - a)/2) = 0
+          reactions[0] = (w * (l * l - a * a)) / (2 * l);
+          reactions[1] = w * (l + a) - reactions[0];
+        } else {
+          // Solve N-1 right-side sub-beams sequentially from right to left
+          let V_right = 0;
+          for (let k = numHinges - 1; k >= 0; k--) {
+            // Sub-beam from hinge k (at (k+1)l + a) over support k+1 (at (k+2)l)
+            // to hinge k+1 / free tip (at (k+2)l + a)
+            const V_k = (w * l * (l - 2 * a) - 2 * V_right * a) / (2 * lm);
+            hingeShears[k] = V_k;
+            reactions[k + 2] = w * l + V_right - V_k;
+            V_right = V_k;
+          }
+          // Left-most sub-beam (A at 0, B at l, hinge H1 at l+a with downward point load V_H1)
+          const V_H1 = hingeShears[0];
+          reactions[0] = (w * (l * l - a * a)) / (2 * l) - (V_H1 * a) / l;
+          reactions[1] = w * (l + a) + V_H1 - reactions[0];
+        }
+
+        // 2. Shear force V(x) and Bending moment M(x) via Macaulay step functions
+        function evalV(x) {
+          let V = reactions[0] - w * x;
+          for (let i = 1; i <= N; i++) {
+            V += reactions[i] * macaulay(x, i * l, 0);
+          }
+          return V;
+        }
+
+        function evalM(x) {
+          let val = reactions[0] * x - 0.5 * w * x * x;
+          for (let i = 1; i <= N; i++) {
+            val += reactions[i] * macaulay(x, i * l, 1);
+          }
+          // Clean floating-point roundoff (~1e-15) at exact zero crossings
+          return Math.abs(val) < 1e-11 * Math.max(1, w * l * l) ? 0 : val;
+        }
+
+        const hingeMoments = [];
+        for (let k = 0; k < numHinges; k++) {
+          hingeMoments.push(evalM((k + 1) * l + a));
+        }
+
+        // 3. Slope discontinuities at internal hinges & integration constants
+        // EI * theta_A from y(l) = 0
+        const EI_theta_A = (reactions[0] * l * l) / 6 - (w * Math.pow(l, 3)) / 24;
+
+        // Solve EI * delta_theta_k sequentially from y((k+2)l) = 0 for k = 0 .. N-2
+        const EI_delta_thetas = new Array(numHinges).fill(0);
+        for (let k = 0; k < numHinges; k++) {
+          const xSup = (k + 2) * l;
+          // Continuous beam deflection term at x = xSup before hinge k's slope jump
+          let yCont =
+            EI_theta_A * xSup -
+            (reactions[0] * Math.pow(xSup, 3)) / 6 +
+            (w * Math.pow(xSup, 4)) / 24;
+          for (let i = 1; i <= k + 1; i++) {
+            yCont -= (reactions[i] * Math.pow(xSup - i * l, 3)) / 6;
+          }
+          for (let j = 0; j < k; j++) {
+            const xHingeJ = (j + 1) * l + a;
+            yCont += EI_delta_thetas[j] * (xSup - xHingeJ);
+          }
+          // Since y(xSup) = yCont + EI_delta_thetas[k] * (xSup - ((k+1)l + a)) = 0
+          // and xSup - ((k+1)l + a) = l - a = lm:
+          EI_delta_thetas[k] = -yCont / lm;
+        }
+
+        function evalEIy(x) {
+          let val =
+            EI_theta_A * x -
+            (reactions[0] * Math.pow(x, 3)) / 6 +
+            (w * Math.pow(x, 4)) / 24;
+          for (let i = 1; i <= N; i++) {
+            val -= (reactions[i] * macaulay(x, i * l, 3)) / 6;
+          }
+          for (let k = 0; k < numHinges; k++) {
+            val += EI_delta_thetas[k] * macaulay(x, (k + 1) * l + a, 1);
+          }
+          return val;
+        }
+
+        // 4. Dense sampling including exact key points (supports, hinges, shear zeros)
+        const keyX = [0, L_total];
+        for (let i = 1; i <= N; i++) keyX.push(i * l);
+        for (let k = 0; k < numHinges; k++) keyX.push((k + 1) * l + a);
+
+        if (w > 1e-12) {
+          const xZero1 = reactions[0] / w;
+          if (xZero1 > 0 && xZero1 < L_total) keyX.push(xZero1);
+          for (let k = 0; k < numHinges; k++) {
+            const xz = (k + 1) * l + a + hingeShears[k] / w;
+            if (xz > 0 && xz < L_total) keyX.push(xz);
+          }
+        }
+
+        const xSet = new Set(keyX.map((v) => Number(v.toFixed(9))));
+        const numPts = 750;
+        for (let i = 0; i <= numPts; i++) {
+          xSet.add((L_total * i) / numPts);
+        }
+        const sortedX = Array.from(xSet).sort((p, q) => p - q);
+
+        let maxSagM = -Infinity;
+        let minHogM = Infinity;
+        let maxAbsV = 0;
+
+        const samples = sortedX.map((x) => {
+          const V = evalV(x);
+          const M = evalM(x);
+          const EIy = evalEIy(x);
+          if (M > maxSagM) maxSagM = M;
+          if (M < minHogM) minHogM = M;
+          if (Math.abs(V) > maxAbsV) maxAbsV = Math.abs(V);
+          return { x, V, M, EIy };
+        });
+
+        // 5. Governing deflection sample based on selected criterion
+        let critSample = samples[0];
+        if (state.criterion === 'global') {
+          critSample = samples.reduce((best, s) => (Math.abs(s.EIy) > Math.abs(best.EIy) ? s : best), samples[0]);
+        } else if (state.criterion === 'midspan') {
+          const interior = samples.filter((s) => s.x <= N * l + 1e-9);
+          critSample = interior.reduce((best, s) => (Math.abs(s.EIy) > Math.abs(best.EIy) ? s : best), interior[0]);
+        } else if (state.criterion === 'tip') {
+          critSample = { x: L_total, V: evalV(L_total), M: evalM(L_total), EIy: evalEIy(L_total) };
+        } else if (state.criterion === 'specific') {
+          const sx = state.xSpecRatio * L_total;
+          critSample = { x: sx, V: evalV(sx), M: evalM(sx), EIy: evalEIy(sx) };
+        }
+
+        return {
+          N,
+          l,
+          a,
+          w,
+          L_total,
+          reactions,
+          hingeShears,
+          hingeMoments,
+          EI_theta_A,
+          EI_delta_thetas,
+          EIy_tip: evalEIy(L_total),
+          evalV,
+          evalM,
+          evalEIy,
+          samples,
+          critSample,
+          maxSagM,
+          minHogM,
+          maxAbsV,
+        };
+      }
+
+      // =========================================================================
+      // CROSS-SECTION PROPERTIES & LIVE SVG RENDERING
+      // =========================================================================
+      const SHAPE_FIELDS = {
+        manual: [
+          {
+            key: 'iTrial',
+            label: 'Iₓ Input',
+            getVal: () => (isMetric() ? state.iTrial_cm4 : state.iTrial_cm4 * CM4_TO_IN4),
+            setVal: (v) => {
+              state.iTrial_cm4 = isMetric() ? v : v * IN4_TO_CM4;
+            },
+            unit: () => (isMetric() ? 'cm⁴' : 'in⁴'),
+            step: () => (isMetric() ? '10' : '0.25'),
+          },
+        ],
+        ishape: [
+          { key: 'd', label: 'Depth (d)', getVal: () => state.dims.d, setVal: (v) => (state.dims.d = v) },
+          { key: 'bf', label: 'Flange (b_f)', getVal: () => state.dims.bf, setVal: (v) => (state.dims.bf = v) },
+          { key: 'tf', label: 'Flange t (t_f)', getVal: () => state.dims.tf, setVal: (v) => (state.dims.tf = v) },
+          { key: 'tw', label: 'Web t (t_w)', getVal: () => state.dims.tw, setVal: (v) => (state.dims.tw = v) },
+        ],
+        tshape: [
+          { key: 'td', label: 'Depth (d)', getVal: () => state.dims.td, setVal: (v) => (state.dims.td = v) },
+          { key: 'tbf', label: 'Flange (b_f)', getVal: () => state.dims.tbf, setVal: (v) => (state.dims.tbf = v) },
+          { key: 'ttf', label: 'Flange t (t_f)', getVal: () => state.dims.ttf, setVal: (v) => (state.dims.ttf = v) },
+          { key: 'ttw', label: 'Stem t (t_w)', getVal: () => state.dims.ttw, setVal: (v) => (state.dims.ttw = v) },
+        ],
+        cchannel: [
+          { key: 'd', label: 'Depth (d)', getVal: () => state.dims.d, setVal: (v) => (state.dims.d = v) },
+          { key: 'bf', label: 'Flange (b_f)', getVal: () => state.dims.bf, setVal: (v) => (state.dims.bf = v) },
+          { key: 'tf', label: 'Flange t (t_f)', getVal: () => state.dims.tf, setVal: (v) => (state.dims.tf = v) },
+          { key: 'tw', label: 'Web t (t_w)', getVal: () => state.dims.tw, setVal: (v) => (state.dims.tw = v) },
+        ],
+        rectbar: [
+          { key: 'rb', label: 'Width (b)', getVal: () => state.dims.rb, setVal: (v) => (state.dims.rb = v) },
+          { key: 'rh', label: 'Height (h)', getVal: () => state.dims.rh, setVal: (v) => (state.dims.rh = v) },
+        ],
+        rectpipe: [
+          { key: 'pB', label: 'Width (B)', getVal: () => state.dims.pB, setVal: (v) => (state.dims.pB = v) },
+          { key: 'pH', label: 'Height (H)', getVal: () => state.dims.pH, setVal: (v) => (state.dims.pH = v) },
+          { key: 'pt', label: 'Wall t (t)', getVal: () => state.dims.pt, setVal: (v) => (state.dims.pt = v) },
+        ],
+        circpipe: [
+          { key: 'cD', label: 'Outer OD (D)', getVal: () => state.dims.cD, setVal: (v) => (state.dims.cD = v) },
+          { key: 'ct', label: 'Wall t (t)', getVal: () => state.dims.ct, setVal: (v) => (state.dims.ct = v) },
+        ],
+      };
+
+      function renderSectionInputs() {
+        els.shapeBtns.forEach((btn) => {
+          const active = btn.dataset.shape === state.shape;
+          btn.className = active
+            ? 'shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-semibold bg-white dark:bg-slate-900 border-sky-500 text-sky-700 dark:text-sky-300 shadow-sm'
+            : 'shape-btn px-2 py-2 rounded-xl border text-center transition-all text-xs font-medium bg-white/70 dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300';
+        });
+
+        const fields = SHAPE_FIELDS[state.shape] || SHAPE_FIELDS.manual;
+        const dimUnit = isMetric() ? 'mm' : 'in';
+
+        els.sectionInputsGrid.innerHTML = fields
+          .map((f) => {
+            const rawVal = f.getVal();
+            const dispVal = f.key === 'iTrial' ? rawVal : isMetric() ? rawVal : rawVal * MM_TO_IN;
+            const unitStr = f.unit ? f.unit() : dimUnit;
+            const stepStr = f.step ? f.step() : isMetric() ? '1' : '0.05';
+            return `
+              <div>
+                <label for="sec-dim-${f.key}" class="block text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400 mb-1 truncate">${f.label}</label>
+                <div class="flex items-center gap-1">
+                  <input id="sec-dim-${f.key}" data-sec-key="${f.key}" type="number" step="${stepStr}" min="0.001" value="${dispVal.toFixed(isMetric() ? 1 : 3)}" class="sec-dim-input w-full font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+                  <span class="text-[10px] font-mono text-slate-400 shrink-0">${unitStr}</span>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        els.sectionInputsGrid.querySelectorAll('.sec-dim-input').forEach((inp) => {
+          const handler = (e) => {
+            const v = parseFloat(e.target.value);
+            if (isNaN(v) || v <= 0) return;
+            const key = e.target.dataset.secKey;
+            const fld = fields.find((x) => x.key === key);
+            if (!fld) return;
+            if (key === 'iTrial') {
+              fld.setVal(v);
+            } else {
+              fld.setVal(isMetric() ? v : v * IN_TO_MM);
+            }
+            updateAll();
+          };
+          inp.addEventListener('input', handler);
+          inp.addEventListener('change', handler);
+        });
+      }
+
+      function computeCrossSection() {
+        // Returns Ix_mm4, Ix_cm4, Ix_m4, Sx_cm3, Area_cm2, yBar_mm, totalH_mm, totalB_mm, error
+        const shape = state.shape;
+        if (shape === 'manual') {
+          const Ix_cm4 = Math.max(0, state.iTrial_cm4);
+          return {
+            shape,
+            Ix_cm4,
+            Ix_m4: Ix_cm4 * 1e-8,
+            Sx_cm3: null,
+            Area_cm2: null,
+            yBar_mm: null,
+            totalH_mm: 100,
+            totalB_mm: 100,
+            error: null,
+          };
+        }
+
+        if (shape === 'ishape') {
+          const { d, bf, tf, tw } = state.dims;
+          if (d <= 0 || bf <= 0 || tf <= 0 || tw <= 0) return { error: 'All I-shape dimensions must be positive.' };
+          if (2 * tf >= d) return { error: 'Combined flange thickness (2·t_f) must be less than total depth d.' };
+          if (tw >= bf) return { error: 'Web thickness (t_w) must be less than flange width b_f.' };
+          const hw = d - 2 * tf;
+          const Ix_mm4 = (bf * Math.pow(d, 3)) / 12 - ((bf - tw) * Math.pow(hw, 3)) / 12;
+          const Area_mm2 = 2 * bf * tf + hw * tw;
+          const Sx_mm3 = Ix_mm4 / (d / 2);
+          return {
+            shape,
+            Ix_mm4,
+            Ix_cm4: Ix_mm4 / 1e4,
+            Ix_m4: Ix_mm4 / 1e12,
+            Sx_cm3: Sx_mm3 / 1e3,
+            Area_cm2: Area_mm2 / 1e2,
+            yBar_mm: d / 2,
+            totalH_mm: d,
+            totalB_mm: bf,
+            error: null,
+          };
+        }
+
+        if (shape === 'tshape') {
+          // Top flange of width tbf and thickness ttf; vertical stem of depth (td - ttf) and thickness ttw
+          const d = state.dims.td;
+          const bf = state.dims.tbf;
+          const tf = state.dims.ttf;
+          const tw = state.dims.ttw;
+          if (d <= 0 || bf <= 0 || tf <= 0 || tw <= 0) return { error: 'All T-shape dimensions must be positive.' };
+          if (tf >= d) return { error: 'Flange thickness (t_f) must be less than total depth d.' };
+          if (tw >= bf) return { error: 'Stem thickness (t_w) must be less than flange width b_f.' };
+
+          // y measured from bottom of stem (y = 0 at bottom, y = d at top of flange)
+          const A1 = bf * tf;
+          const y1 = d - tf / 2;
+          const I1_own = (bf * Math.pow(tf, 3)) / 12;
+
+          const hs = d - tf;
+          const A2 = tw * hs;
+          const y2 = hs / 2;
+          const I2_own = (tw * Math.pow(hs, 3)) / 12;
+
+          const A_tot = A1 + A2;
+          const yBar = (A1 * y1 + A2 * y2) / A_tot;
+          const Ix_mm4 =
+            I1_own + A1 * Math.pow(y1 - yBar, 2) + (I2_own + A2 * Math.pow(y2 - yBar, 2));
+          const cMax = Math.max(yBar, d - yBar);
+          const Sx_mm3 = Ix_mm4 / cMax;
+
+          return {
+            shape,
+            Ix_mm4,
+            Ix_cm4: Ix_mm4 / 1e4,
+            Ix_m4: Ix_mm4 / 1e12,
+            Sx_cm3: Sx_mm3 / 1e3,
+            Area_cm2: A_tot / 1e2,
+            yBar_mm: yBar,
+            totalH_mm: d,
+            totalB_mm: bf,
+            error: null,
+          };
+        }
+
+        if (shape === 'cchannel') {
+          // Strong-axis bending (about horizontal x-x axis): web height d, flange width bf, flange t_f, web t_w
+          const { d, bf, tf, tw } = state.dims;
+          if (d <= 0 || bf <= 0 || tf <= 0 || tw <= 0) return { error: 'All C-channel dimensions must be positive.' };
+          if (2 * tf >= d) return { error: 'Combined flange thickness (2·t_f) must be less than depth d.' };
+          if (tw >= bf) return { error: 'Web thickness (t_w) must be less than flange width b_f.' };
+          const hw = d - 2 * tf;
+          const Ix_mm4 = (bf * Math.pow(d, 3)) / 12 - ((bf - tw) * Math.pow(hw, 3)) / 12;
+          const Area_mm2 = 2 * bf * tf + hw * tw;
+          const Sx_mm3 = Ix_mm4 / (d / 2);
+          return {
+            shape,
+            Ix_mm4,
+            Ix_cm4: Ix_mm4 / 1e4,
+            Ix_m4: Ix_mm4 / 1e12,
+            Sx_cm3: Sx_mm3 / 1e3,
+            Area_cm2: Area_mm2 / 1e2,
+            yBar_mm: d / 2,
+            totalH_mm: d,
+            totalB_mm: bf,
+            error: null,
+          };
+        }
+
+        if (shape === 'rectbar') {
+          const { rb, rh } = state.dims;
+          if (rb <= 0 || rh <= 0) return { error: 'Width and height must be positive.' };
+          const Ix_mm4 = (rb * Math.pow(rh, 3)) / 12;
+          const Area_mm2 = rb * rh;
+          const Sx_mm3 = Ix_mm4 / (rh / 2);
+          return {
+            shape,
+            Ix_mm4,
+            Ix_cm4: Ix_mm4 / 1e4,
+            Ix_m4: Ix_mm4 / 1e12,
+            Sx_cm3: Sx_mm3 / 1e3,
+            Area_cm2: Area_mm2 / 1e2,
+            yBar_mm: rh / 2,
+            totalH_mm: rh,
+            totalB_mm: rb,
+            error: null,
+          };
+        }
+
+        if (shape === 'rectpipe') {
+          const { pB, pH, pt } = state.dims;
+          if (pB <= 0 || pH <= 0 || pt <= 0) return { error: 'Width, height, and wall thickness must be positive.' };
+          if (2 * pt >= pB || 2 * pt >= pH) {
+            return { error: 'Wall thickness (2·t) must be smaller than both width B and height H.' };
+          }
+          const bIn = pB - 2 * pt;
+          const hIn = pH - 2 * pt;
+          const Ix_mm4 = (pB * Math.pow(pH, 3)) / 12 - (bIn * Math.pow(hIn, 3)) / 12;
+          const Area_mm2 = pB * pH - bIn * hIn;
+          const Sx_mm3 = Ix_mm4 / (pH / 2);
+          return {
+            shape,
+            Ix_mm4,
+            Ix_cm4: Ix_mm4 / 1e4,
+            Ix_m4: Ix_mm4 / 1e12,
+            Sx_cm3: Sx_mm3 / 1e3,
+            Area_cm2: Area_mm2 / 1e2,
+            yBar_mm: pH / 2,
+            totalH_mm: pH,
+            totalB_mm: pB,
+            error: null,
+          };
+        }
+
+        if (shape === 'circpipe') {
+          const { cD, ct } = state.dims;
+          if (cD <= 0 || ct <= 0) return { error: 'Outer diameter OD and wall thickness must be positive.' };
+          if (2 * ct >= cD) return { error: 'Wall thickness (2·t) must be less than outer diameter OD.' };
+          const dIn = cD - 2 * ct;
+          const Ix_mm4 = (Math.PI / 64) * (Math.pow(cD, 4) - Math.pow(dIn, 4));
+          const Area_mm2 = (Math.PI / 4) * (cD * cD - dIn * dIn);
+          const Sx_mm3 = Ix_mm4 / (cD / 2);
+          return {
+            shape,
+            Ix_mm4,
+            Ix_cm4: Ix_mm4 / 1e4,
+            Ix_m4: Ix_mm4 / 1e12,
+            Sx_cm3: Sx_mm3 / 1e3,
+            Area_cm2: Area_mm2 / 1e2,
+            yBar_mm: cD / 2,
+            totalH_mm: cD,
+            totalB_mm: cD,
+            error: null,
+          };
+        }
+
+        return { error: 'Unknown cross-section shape.' };
+      }
+
+      function renderSectionSvg(secInfo) {
+        const dark = document.documentElement.classList.contains('dark');
+        const fillSec = dark ? 'rgba(56, 189, 248, 0.28)' : 'rgba(2, 132, 199, 0.22)';
+        const strokeSec = dark ? '#38bdf8' : '#0284c7';
+        const naColor = dark ? '#fbbf24' : '#d97706';
+        const bgVoid = dark ? '#0f172a' : '#ffffff';
+
+        const names = {
+          manual: 'DIRECT Iₓ',
+          ishape: 'I-SHAPE',
+          tshape: 'T-SHAPE',
+          cchannel: 'C-CHANNEL',
+          rectbar: 'RECT BAR',
+          rectpipe: 'RECT PIPE',
+          circpipe: 'CIRC PIPE',
+        };
+        els.secSvgTitle.textContent = names[secInfo.shape] || 'SECTION';
+
+        if (secInfo.error) {
+          els.secCentroidLabel.textContent = 'Check dimensions';
+          els.sectionSvg.innerHTML = `<text x="110" y="98" text-anchor="middle" fill="#f59e0b" font-family="JetBrains Mono, monospace" font-size="11">Invalid Geometry</text>`;
+          return;
+        }
+
+        if (secInfo.shape === 'manual') {
+          els.secCentroidLabel.textContent = 'Direct moment of inertia input';
+          els.sectionSvg.innerHTML = `
+            <rect x="55" y="45" width="110" height="90" rx="8" fill="${fillSec}" stroke="${strokeSec}" stroke-width="2" />
+            <line x1="35" y1="90" x2="185" y2="90" stroke="${naColor}" stroke-width="1.5" stroke-dasharray="5,3" />
+            <text x="110" y="95" text-anchor="middle" fill="${strokeSec}" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700">Iₓ</text>
+          `;
+          return;
+        }
+
+        // Scale geometry into a 160x136 box centered around (110, 96)
+        const maxBoxW = 156;
+        const maxBoxH = 132;
+        const scale = Math.min(maxBoxW / secInfo.totalB_mm, maxBoxH / secInfo.totalH_mm);
+        const drawW = secInfo.totalB_mm * scale;
+        const drawH = secInfo.totalH_mm * scale;
+        const x0 = 110 - drawW / 2;
+        const yTop0 = 96 - drawH / 2;
+        const yBot0 = yTop0 + drawH;
+
+        let g = '';
+        if (secInfo.shape === 'ishape') {
+          const { d, bf, tf, tw } = state.dims;
+          const wF = bf * scale;
+          const hF = tf * scale;
+          const wW = tw * scale;
+          const xF = 110 - wF / 2;
+          const xW = 110 - wW / 2;
+          g += `<rect x="${xF}" y="${yTop0}" width="${wF}" height="${hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+          g += `<rect x="${xF}" y="${yBot0 - hF}" width="${wF}" height="${hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+          g += `<rect x="${xW}" y="${yTop0 + hF}" width="${wW}" height="${drawH - 2 * hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+        } else if (secInfo.shape === 'tshape') {
+          const d = state.dims.td;
+          const bf = state.dims.tbf;
+          const tf = state.dims.ttf;
+          const tw = state.dims.ttw;
+          const wF = bf * scale;
+          const hF = tf * scale;
+          const wS = tw * scale;
+          const xF = 110 - wF / 2;
+          const xS = 110 - wS / 2;
+          g += `<rect x="${xF}" y="${yTop0}" width="${wF}" height="${hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+          g += `<rect x="${xS}" y="${yTop0 + hF}" width="${wS}" height="${drawH - hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+        } else if (secInfo.shape === 'cchannel') {
+          const { d, bf, tf, tw } = state.dims;
+          const wF = bf * scale;
+          const hF = tf * scale;
+          const wW = tw * scale;
+          g += `<rect x="${x0}" y="${yTop0}" width="${wF}" height="${hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+          g += `<rect x="${x0}" y="${yBot0 - hF}" width="${wF}" height="${hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+          g += `<rect x="${x0}" y="${yTop0 + hF}" width="${wW}" height="${drawH - 2 * hF}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+        } else if (secInfo.shape === 'rectbar') {
+          g += `<rect x="${x0}" y="${yTop0}" width="${drawW}" height="${drawH}" rx="2" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+        } else if (secInfo.shape === 'rectpipe') {
+          const { pt } = state.dims;
+          const tPx = Math.max(2, pt * scale);
+          g += `<rect x="${x0}" y="${yTop0}" width="${drawW}" height="${drawH}" rx="4" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+          g += `<rect x="${x0 + tPx}" y="${yTop0 + tPx}" width="${Math.max(2, drawW - 2 * tPx)}" height="${Math.max(2, drawH - 2 * tPx)}" rx="2" fill="${bgVoid}" stroke="${strokeSec}" stroke-width="1.4" />`;
+        } else if (secInfo.shape === 'circpipe') {
+          const { cD, ct } = state.dims;
+          const rOut = (cD * scale) / 2;
+          const rIn = Math.max(1.5, ((cD - 2 * ct) * scale) / 2);
+          g += `<circle cx="110" cy="96" r="${rOut}" fill="${fillSec}" stroke="${strokeSec}" stroke-width="1.8" />`;
+          g += `<circle cx="110" cy="96" r="${rIn}" fill="${bgVoid}" stroke="${strokeSec}" stroke-width="1.4" />`;
+        }
+
+        // Neutral Axis line at yBar_mm from bottom
+        const naY = yBot0 - secInfo.yBar_mm * scale;
+        g += `<line x1="${x0 - 16}" y1="${naY}" x2="${x0 + drawW + 16}" y2="${naY}" stroke="${naColor}" stroke-width="1.5" stroke-dasharray="5,3" />`;
+        g += `<circle cx="${110}" cy="${naY}" r="3" fill="${naColor}" />`;
+
+        els.sectionSvg.innerHTML = g;
+
+        if (isMetric()) {
+          els.secCentroidLabel.textContent = `Centroid ȳ = ${secInfo.yBar_mm.toFixed(1)} mm from bottom`;
+        } else {
+          els.secCentroidLabel.textContent = `Centroid ȳ = ${(secInfo.yBar_mm * MM_TO_IN).toFixed(2)} in from bottom`;
+        }
+      }
+
+      // =========================================================================
+      // SVG STRUCTURAL SCHEMATIC & V / M / y DIAGRAM RENDERER
+      // =========================================================================
+      function renderBeamDiagrams(res, EI_req_kNm2, probeX_m) {
+        const W = 920;
+        const padL = 68;
+        const padR = 42;
+        const plotW = W - padL - padR;
+
+        const mapX = (x) => padL + (x / res.L_total) * plotW;
+        const dark = document.documentElement.classList.contains('dark');
+
+        // Color Palette
+        const cAxis = dark ? '#475569' : '#94a3b8';
+        const cGuide = dark ? '#1e293b' : '#e2e8f0';
+        const cText = dark ? '#cbd5e1' : '#334155';
+        const cSubText = dark ? '#94a3b8' : '#64748b';
+        const cBeam = dark ? '#e2e8f0' : '#1e293b';
+        const cUDL = dark ? '#38bdf8' : '#0284c7';
+        const cHinge = '#f59e0b';
+        const cDefl = dark ? '#34d399' : '#059669';
+        const cMoment = dark ? '#fb7185' : '#e11d48';
+        const cShear = dark ? '#818cf8' : '#4f46e5';
+
+        // Vertical Band Y-coordinates
+        const yBeam = 92;
+        const yDefl0 = 248;
+        const hDefl = 64;
+        const yMom0 = 425;
+        const hMom = 66;
+        const yShr0 = 595;
+        const hShr = 56;
+
+        // Key X positions in pixels
+        const N = res.N;
+        const supLabels = ['A', 'B', 'C', 'D', 'E'];
+        const hingeLabels = ['H₁', 'H₂', 'H₃'];
+        const xSups = Array.from({ length: N + 1 }, (_, i) => mapX(i * res.l));
+        const xHinges = Array.from({ length: N - 1 }, (_, k) => mapX((k + 1) * res.l + res.a));
+        const xA = xSups[0];
+        const xLastSup = xSups[N];
+        const xTip = mapX(res.L_total);
+
+        let svg = '';
+
+        // 1. Vertical Dashed Station Lines for Supports & Hinges across all plots
+        xSups.forEach((sx) => {
+          svg += `<line x1="${sx}" y1="30" x2="${sx}" y2="665" stroke="${cGuide}" stroke-width="1.2" stroke-dasharray="3,3" />`;
+        });
+        xHinges.forEach((hx) => {
+          svg += `<line x1="${hx}" y1="30" x2="${hx}" y2="665" stroke="${dark ? 'rgba(245,158,11,0.28)' : 'rgba(245,158,11,0.35)'}" stroke-width="1.2" stroke-dasharray="4,4" />`;
+        });
+
+        // 2. TOP BAND: BEAM SCHEMATIC, UDL, SUPPORTS & HINGES
+        // UDL Arrows & Top Bar
+        const udlTop = yBeam - 34;
+        const udlBot = yBeam - 6;
+        svg += `<rect x="${xA}" y="${udlTop}" width="${xTip - xA}" height="${udlBot - udlTop}" fill="${cUDL}" fill-opacity="0.08" />`;
+        svg += `<line x1="${xA}" y1="${udlTop}" x2="${xTip}" y2="${udlTop}" stroke="${cUDL}" stroke-width="2" />`;
+        const arrowCount = Math.max(12, Math.round((xTip - xA) / 26));
+        for (let i = 0; i <= arrowCount; i++) {
+          const ax = xA + ((xTip - xA) * i) / arrowCount;
+          svg += `<line x1="${ax}" y1="${udlTop}" x2="${ax}" y2="${udlBot}" stroke="${cUDL}" stroke-width="1.2" />`;
+          svg += `<polygon points="${ax},${udlBot} ${ax - 3},${udlBot - 5} ${ax + 3},${udlBot - 5}" fill="${cUDL}" />`;
+        }
+        const udlLabel = isMetric() ? `w = ${state.w.toFixed(1)} kN/m` : `w = ${(state.w * KNM_TO_KIPFT).toFixed(2)} kip/ft`;
+        svg += `<text x="${(xA + xTip) / 2}" y="${udlTop - 7}" text-anchor="middle" fill="${cUDL}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">${udlLabel}</text>`;
+
+        // Main Beam Girder Line
+        svg += `<line x1="${xA}" y1="${yBeam}" x2="${xTip}" y2="${yBeam}" stroke="${cBeam}" stroke-width="5" stroke-linecap="round" />`;
+
+        // Supports (Pin at A, Rollers at B..E)
+        function drawSupport(sx, label, reactionVal, isPin) {
+          const topY = yBeam + 3;
+          const botY = topY + 15;
+          svg += `<polygon points="${sx},${topY} ${sx - 9},${botY} ${sx + 9},${botY}" fill="none" stroke="${cBeam}" stroke-width="2" />`;
+          if (!isPin) {
+            svg += `<line x1="${sx - 11}" y1="${botY + 4}" x2="${sx + 11}" y2="${botY + 4}" stroke="${cBeam}" stroke-width="2" />`;
+          } else {
+            svg += `<line x1="${sx - 11}" y1="${botY}" x2="${sx + 11}" y2="${botY}" stroke="${cBeam}" stroke-width="2" />`;
+          }
+          svg += `<text x="${sx}" y="${botY + 18}" text-anchor="middle" fill="${cText}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">${label}</text>`;
+          svg += `<text x="${sx}" y="${botY + 31}" text-anchor="middle" fill="${cSubText}" font-family="JetBrains Mono, monospace" font-size="10">${fmtForce(reactionVal, 1)}</text>`;
+        }
+        xSups.forEach((sx, i) => {
+          drawSupport(sx, supLabels[i], res.reactions[i], i === 0);
+        });
+
+        // Internal Hinges (H1 .. H_{N-1})
+        xHinges.forEach((hx, k) => {
+          svg += `<circle cx="${hx}" cy="${yBeam}" r="5.5" fill="${dark ? '#0f172a' : '#ffffff'}" stroke="${cHinge}" stroke-width="2.5" />`;
+          svg += `<text x="${hx}" y="${yBeam + 21}" text-anchor="middle" fill="${cHinge}" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">${hingeLabels[k]}</text>`;
+        });
+
+        // Dimension ticks (l, a) along bottom of beam schematic
+        const dimY = yBeam + 54;
+        const dims = [];
+        for (let i = 0; i < N; i++) {
+          dims.push({
+            x1: xSups[i],
+            x2: xSups[i + 1],
+            txt: i === 0 ? `l = ${fmtLen(res.l, 2)}` : 'l',
+          });
+        }
+        dims.push({ x1: xLastSup, x2: xTip, txt: `a = ${fmtLen(res.a, 2)}` });
+
+        dims.forEach((d) => {
+          svg += `<line x1="${d.x1 + 3}" y1="${dimY}" x2="${d.x2 - 3}" y2="${dimY}" stroke="${cAxis}" stroke-width="1" />`;
+          svg += `<line x1="${d.x1}" y1="${dimY - 3}" x2="${d.x1}" y2="${dimY + 3}" stroke="${cAxis}" stroke-width="1" />`;
+          svg += `<line x1="${d.x2}" y1="${dimY - 3}" x2="${d.x2}" y2="${dimY + 3}" stroke="${cAxis}" stroke-width="1" />`;
+          svg += `<text x="${(d.x1 + d.x2) / 2}" y="${dimY - 4}" text-anchor="middle" fill="${cSubText}" font-family="JetBrains Mono, monospace" font-size="10">${d.txt}</text>`;
+        });
+
+        // 3. SECOND BAND: DEFLECTED SHAPE y(x) AT I_req
+        // Note: Downward deflection (+y) plots downward visually
+        svg += `<text x="14" y="${yDefl0 - hDefl - 6}" fill="${cDefl}" font-family="Inter, sans-serif" font-size="11" font-weight="700">DEFLECTED SHAPE y(x) [at I_req]</text>`;
+        svg += `<text x="${W - padR}" y="${yDefl0 - hDefl - 6}" text-anchor="end" fill="${cSubText}" font-family="JetBrains Mono, monospace" font-size="10">+y downward</text>`;
+        svg += `<line x1="${xA}" y1="${yDefl0}" x2="${xTip}" y2="${yDefl0}" stroke="${cAxis}" stroke-width="1.2" />`;
+
+        const ySamples = res.samples.map((s) => ({
+          x: s.x,
+          y: EI_req_kNm2 > 1e-12 ? s.EIy / EI_req_kNm2 : 0,
+        }));
+        const maxAbsY = Math.max(...ySamples.map((p) => Math.abs(p.y)), 1e-9);
+        const scaleY = hDefl / maxAbsY;
+
+        let deflPath = `M ${mapX(ySamples[0].x).toFixed(2)} ${(yDefl0 + ySamples[0].y * scaleY).toFixed(2)}`;
+        for (let i = 1; i < ySamples.length; i++) {
+          deflPath += ` L ${mapX(ySamples[i].x).toFixed(2)} ${(yDefl0 + ySamples[i].y * scaleY).toFixed(2)}`;
+        }
+        const deflArea = `${deflPath} L ${xTip.toFixed(2)} ${yDefl0} L ${xA.toFixed(2)} ${yDefl0} Z`;
+
+        svg += `<path d="${deflArea}" fill="${cDefl}" fill-opacity="0.14" />`;
+        svg += `<path d="${deflPath}" fill="none" stroke="${cDefl}" stroke-width="2.5" stroke-linejoin="round" />`;
+
+        // Highlight Hinge Kinks on Deflected Curve
+        for (let k = 0; k < N - 1; k++) {
+          const hx_m = (k + 1) * res.l + res.a;
+          const hy_m = EI_req_kNm2 > 1e-12 ? res.evalEIy(hx_m) / EI_req_kNm2 : 0;
+          svg += `<circle cx="${mapX(hx_m)}" cy="${yDefl0 + hy_m * scaleY}" r="3.5" fill="${cHinge}" />`;
+        }
+
+        // Highlight Governing Deflection Point
+        const critY_m = EI_req_kNm2 > 1e-12 ? res.critSample.EIy / EI_req_kNm2 : 0;
+        const cxCrit = mapX(res.critSample.x);
+        const cyCrit = yDefl0 + critY_m * scaleY;
+        svg += `<circle cx="${cxCrit}" cy="${cyCrit}" r="5" fill="${cDefl}" stroke="${dark ? '#0f172a' : '#ffffff'}" stroke-width="2" />`;
+        const critLabelOffset = critY_m >= 0 ? 15 : -9;
+        svg += `<text x="${Math.min(Math.max(cxCrit, padL + 45), W - padR - 45)}" y="${cyCrit + critLabelOffset}" text-anchor="middle" fill="${cDefl}" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">y_crit = ${fmtDefl(critY_m, isMetric() ? 2 : 3)}</text>`;
+
+        // 4. THIRD BAND: BENDING MOMENT DIAGRAM M(x)
+        // Engineering convention: plot positive (sagging) downward, negative (hogging) upward
+        svg += `<text x="14" y="${yMom0 - hMom - 6}" fill="${cMoment}" font-family="Inter, sans-serif" font-size="11" font-weight="700">BENDING MOMENT M(x)</text>`;
+        svg += `<text x="${W - padR}" y="${yMom0 - hMom - 6}" text-anchor="end" fill="${cSubText}" font-family="JetBrains Mono, monospace" font-size="10">-M top / +M bottom</text>`;
+        svg += `<line x1="${xA}" y1="${yMom0}" x2="${xTip}" y2="${yMom0}" stroke="${cAxis}" stroke-width="1.2" />`;
+
+        const maxAbsM = Math.max(Math.abs(res.maxSagM), Math.abs(res.minHogM), 1e-6);
+        const scaleM = hMom / maxAbsM;
+
+        let momPath = `M ${mapX(res.samples[0].x).toFixed(2)} ${(yMom0 + res.samples[0].M * scaleM).toFixed(2)}`;
+        for (let i = 1; i < res.samples.length; i++) {
+          momPath += ` L ${mapX(res.samples[i].x).toFixed(2)} ${(yMom0 + res.samples[i].M * scaleM).toFixed(2)}`;
+        }
+        const momArea = `${momPath} L ${xTip.toFixed(2)} ${yMom0} L ${xA.toFixed(2)} ${yMom0} Z`;
+
+        svg += `<path d="${momArea}" fill="${cMoment}" fill-opacity="0.14" />`;
+        svg += `<path d="${momPath}" fill="none" stroke="${cMoment}" stroke-width="2.2" stroke-linejoin="round" />`;
+        // Zero-moment markers at internal hinges
+        xHinges.forEach((hx) => {
+          svg += `<circle cx="${hx}" cy="${yMom0}" r="3.5" fill="${cHinge}" />`;
+        });
+
+        // Annotate Peak Hogging Moment
+        if (Math.abs(res.minHogM) > 1e-4) {
+          svg += `<text x="${W - padR}" y="${yMom0 - hMom + 10}" text-anchor="end" fill="${cMoment}" font-family="JetBrains Mono, monospace" font-size="10">M_min = ${fmtMoment(res.minHogM, 1)}</text>`;
+        }
+        if (Math.abs(res.maxSagM) > 1e-4) {
+          svg += `<text x="${W - padR}" y="${yMom0 + hMom - 2}" text-anchor="end" fill="${cMoment}" font-family="JetBrains Mono, monospace" font-size="10">M_max = ${fmtMoment(res.maxSagM, 1)}</text>`;
+        }
+
+        // 5. FOURTH BAND: SHEAR FORCE DIAGRAM V(x)
+        svg += `<text x="14" y="${yShr0 - hShr - 6}" fill="${cShear}" font-family="Inter, sans-serif" font-size="11" font-weight="700">SHEAR FORCE V(x)</text>`;
+        svg += `<text x="${W - padR}" y="${yShr0 - hShr - 6}" text-anchor="end" fill="${cSubText}" font-family="JetBrains Mono, monospace" font-size="10">+V top / -V bottom</text>`;
+        svg += `<line x1="${xA}" y1="${yShr0}" x2="${xTip}" y2="${yShr0}" stroke="${cAxis}" stroke-width="1.2" />`;
+
+        const maxAbsV = Math.max(res.maxAbsV, 1e-6);
+        const scaleV = hShr / maxAbsV;
+
+        let shrPath = `M ${mapX(res.samples[0].x).toFixed(2)} ${(yShr0 - res.samples[0].V * scaleV).toFixed(2)}`;
+        for (let i = 1; i < res.samples.length; i++) {
+          shrPath += ` L ${mapX(res.samples[i].x).toFixed(2)} ${(yShr0 - res.samples[i].V * scaleV).toFixed(2)}`;
+        }
+        const shrArea = `${shrPath} L ${xTip.toFixed(2)} ${yShr0} L ${xA.toFixed(2)} ${yShr0} Z`;
+
+        svg += `<path d="${shrArea}" fill="${cShear}" fill-opacity="0.14" />`;
+        svg += `<path d="${shrPath}" fill="none" stroke="${cShear}" stroke-width="2.2" stroke-linejoin="round" />`;
+        svg += `<text x="${W - padR}" y="${yShr0 - hShr + 10}" text-anchor="end" fill="${cShear}" font-family="JetBrains Mono, monospace" font-size="10">V_peak = ±${fmtForce(res.maxAbsV, 1)}</text>`;
+
+        // 6. INTERACTIVE PROBE CROSSHAIR OVERLAY
+        const px = mapX(probeX_m);
+        const pY_m = EI_req_kNm2 > 1e-12 ? res.evalEIy(probeX_m) / EI_req_kNm2 : 0;
+        const pM = res.evalM(probeX_m);
+        const pV = res.evalV(probeX_m);
+
+        const probeCol = dark ? '#f8fafc' : '#0f172a';
+        svg += `<line x1="${px}" y1="24" x2="${px}" y2="668" stroke="${probeCol}" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.75" />`;
+        svg += `<circle cx="${px}" cy="${yDefl0 + pY_m * scaleY}" r="4" fill="${cDefl}" stroke="${probeCol}" stroke-width="1.5" />`;
+        svg += `<circle cx="${px}" cy="${yMom0 + pM * scaleM}" r="4" fill="${cMoment}" stroke="${probeCol}" stroke-width="1.5" />`;
+        svg += `<circle cx="${px}" cy="${yShr0 - pV * scaleV}" r="4" fill="${cShear}" stroke="${probeCol}" stroke-width="1.5" />`;
+
+        els.beamSvg.innerHTML = svg;
+      }
+
+      // =========================================================================
+      // EVENT LISTENERS
+      // =========================================================================
+      // Print / Save PDF Handler
+      function preparePrintReport() {
+        const now = new Date();
+        if (els.printTimestamp) {
+          els.printTimestamp.textContent = `Generated: ${now.toLocaleString()}`;
+        }
+        if (els.printUnitBadge) {
+          els.printUnitBadge.textContent = `Unit System: ${isMetric() ? 'Metric (SI)' : 'Imperial (US)'}`;
+        }
+        // Ensure analytical equations details section is open when printing
+        const detailsEl = document.querySelector('details');
+        if (detailsEl) detailsEl.open = true;
+      }
+
+      window.addEventListener('beforeprint', preparePrintReport);
+
+      els.btnPrint.addEventListener('click', () => {
+        preparePrintReport();
+        window.print();
+      });
+
+      // Unit Switcher
+      els.btnMetric.addEventListener('click', () => {
+        if (state.unitSystem === 'metric') return;
+        state.unitSystem = 'metric';
+        els.btnMetric.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm';
+        els.btnImperial.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        syncInputsFromState();
+        updateAll();
+      });
+
+      els.btnImperial.addEventListener('click', () => {
+        if (state.unitSystem === 'imperial') return;
+        state.unitSystem = 'imperial';
+        els.btnImperial.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm';
+        els.btnMetric.className = 'px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        syncInputsFromState();
+        updateAll();
+      });
+
+      // Theme Toggle
+      els.btnTheme.addEventListener('click', () => {
+        const html = document.documentElement;
+        html.classList.toggle('dark');
+        syncInputsFromState();
+        updateAll();
+      });
+
+      // Optimal Decoupled Hinge Ratio Preset: a / l = 0.50 (makes V_H = 0)
+      els.btnDecouple.addEventListener('click', () => {
+        state.aRatio = 0.5;
+        syncInputsFromState();
+        updateAll();
+      });
+
+      // Number of Spans Selector (1 to 4)
+      els.spanBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const spans = parseInt(btn.dataset.spans, 10);
+          if (!isNaN(spans) && spans >= 1 && spans <= 4) {
+            state.numSpans = spans;
+            syncInputsFromState();
+            updateAll();
+          }
+        });
+      });
+
+      // Span l inputs
+      els.sliderL.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          state.l = isMetric() ? val : val * FT_TO_M;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+      els.inputL.addEventListener('change', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0.1) {
+          state.l = isMetric() ? val : val * FT_TO_M;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+
+      // Offset a inputs (constrained strictly to 0.05*l <= a <= 0.95*l)
+      els.sliderA.addEventListener('input', (e) => {
+        const ratio = parseFloat(e.target.value);
+        if (!isNaN(ratio)) {
+          state.aRatio = Math.min(0.95, Math.max(0.05, ratio));
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+      els.inputA.addEventListener('change', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          const aMeters = isMetric() ? val : val * FT_TO_M;
+          state.aRatio = Math.min(0.95, Math.max(0.05, aMeters / state.l));
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+
+      // Distributed Load w inputs
+      els.sliderW.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          state.w = isMetric() ? val : val * KIPFT_TO_KNM;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+      els.inputW.addEventListener('change', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          state.w = isMetric() ? val : val * KIPFT_TO_KNM;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+
+      // Young's Modulus E, Yield Strength Fy, Safety Factor Omega & Material Presets
+      els.inputE.addEventListener('change', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          state.E_GPa = isMetric() ? val : val * KSI_TO_GPA;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+
+      els.inputFy.addEventListener('change', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          state.Fy_MPa = isMetric() ? val : val * KSI_TO_MPA;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+
+      els.inputOmega.addEventListener('change', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val >= 1.0) {
+          state.omegaB = val;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+
+      els.matPresets.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const matKey = btn.dataset.mat;
+          const mat = MATERIALS[matKey];
+          if (!mat) return;
+          state.E_GPa = mat.GPa;
+          state.Fy_MPa = mat.Fy_MPa;
+          state.omegaB = mat.omegaB;
+
+          els.matPresets.forEach((b) => {
+            b.className = 'mat-preset px-2.5 py-2 rounded-xl border text-left transition-all bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 hover:border-slate-300';
+          });
+          btn.className = 'mat-preset px-2.5 py-2 rounded-xl border text-left transition-all bg-sky-50/70 dark:bg-sky-950/50 border-sky-400 dark:border-sky-600';
+
+          syncInputsFromState();
+          updateAll();
+        });
+      });
+
+      // Allowable Deflection y_allow & Deflection Limit Preset Buttons
+      els.sliderYAllow.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          state.deflPreset = 'custom';
+          state.yAllow_mm = isMetric() ? val : val * IN_TO_MM;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+      els.inputYAllow.addEventListener('change', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          state.deflPreset = 'custom';
+          state.yAllow_mm = isMetric() ? val : val * IN_TO_MM;
+          syncInputsFromState();
+          updateAll();
+        }
+      });
+
+      els.ratioBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.dataset.deflPreset;
+          if (!preset) return;
+          state.deflPreset = preset;
+          applyDeflectionPreset();
+          syncInputsFromState();
+          updateAll();
+        });
+      });
+
+      // Criterion Selector & Specific X Slider
+      els.selectCriterion.addEventListener('change', (e) => {
+        state.criterion = e.target.value;
+        syncInputsFromState();
+        updateAll();
+      });
+
+      els.sliderXSpec.addEventListener('input', (e) => {
+        state.xSpecRatio = parseFloat(e.target.value);
+        syncInputsFromState();
+        updateAll();
+      });
+
+      // Cross-Section Shape Selector Buttons
+      els.shapeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.shape = btn.dataset.shape;
+          renderSectionInputs();
+          updateAll();
+        });
+      });
+
+      // Interactive SVG Pointer Scrubbing (Mouse & Touch)
+      function handleSvgPointer(clientX) {
+        const rect = els.beamSvg.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const svgX = ((clientX - rect.left) / rect.width) * 920;
+        const padL = 68;
+        const padR = 42;
+        const plotW = 920 - padL - padR;
+        const ratio = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+        const L_total = (state.numSpans + state.aRatio) * state.l;
+        state.hoverX = ratio * L_total;
+        updateAll();
+      }
+
+      els.beamSvg.addEventListener('mousemove', (e) => handleSvgPointer(e.clientX));
+      els.beamSvg.addEventListener('mouseleave', () => {
+        state.hoverX = null;
+        updateAll();
+      });
+      els.beamSvg.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) handleSvgPointer(e.touches[0].clientX);
+      }, { passive: true });
+      els.beamSvg.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) handleSvgPointer(e.touches[0].clientX);
+      }, { passive: true });
+      els.beamSvg.addEventListener('touchend', () => {
+        state.hoverX = null;
+        updateAll();
+      });
+
+      // Initialize UI
+      syncInputsFromState();
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
