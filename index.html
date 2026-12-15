@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hinged beam: required moment of inertia</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f5f8b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Hinged Beam">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(error => {
+      console.error('Service worker registration failed:', error);
+    });
+  });
+}
+</script>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#17212b;--mute:#5d6b79;--line:#d5dce3;--acc:#1f5f8b;--ok:#17703b;--okbg:#e2f3e8;--bad:#a4261d;--badbg:#fbe4e1;--plot:#1f5f8b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181f;--card:#1a232d;--ink:#e6ecf2;--mute:#97a5b3;--line:#2e3b48;--acc:#6db3e3;--ok:#6fd195;--okbg:#17352299;--bad:#ff8f84;--badbg:#44201d99;--plot:#6db3e3}}
+:root[data-theme="dark"]{--bg:#12181f;--card:#1a232d;--ink:#e6ecf2;--mute:#97a5b3;--line:#2e3b48;--acc:#6db3e3;--ok:#6fd195;--okbg:#17352299;--bad:#ff8f84;--badbg:#44201d99;--plot:#6db3e3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 16px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-size:28px;font-weight:650;letter-spacing:-.01em}
+.kv{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:4px 0;font-variant-numeric:tabular-nums}
+.kv:last-child{border:0}.kv span:first-child{color:var(--mute)}
+.badge{display:inline-block;padding:6px 12px;border-radius:6px;font-weight:650;margin:6px 0}
+.pass{background:var(--okbg);color:var(--ok)}.fail{background:var(--badbg);color:var(--bad)}
+.err{color:var(--bad);margin:6px 0}
+canvas{width:100%;height:170px;display:block;cursor:crosshair;touch-action:pan-y}
+button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
+#hover{min-height:38px;display:flex;flex-wrap:wrap;gap:4px 18px;font-variant-numeric:tabular-nums;padding:8px 10px;border:1px solid var(--line);border-radius:6px;position:sticky;top:0;background:var(--card);z-index:2}
+#hover b{font-weight:600}
+@media print{:root{--bg:#fff}button{display:none}.card{break-inside:avoid}#hover{position:static}}
+.plots{margin-top:14px;display:grid;gap:10px}
+.note{font-size:12.5px;color:var(--mute);margin-top:10px}
+@media (max-width:480px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Hinged continuous beam: required moment of inertia</h1>
+<p class="sub">Equal spans of length l, hinges at l + a, 2l + a, and so on (one fewer than the number of spans), overhang a past the last support, uniform load w over the full length. A single span is simply supported at x = 0 and x = l, with the overhang a past the second support.</p>
+
+<div class="grid">
+ <section class="card">
+  <h2>Beam and load</h2>
+  <label for="units">Units</label>
+  <select id="units"><option value="US" selected>US (ft, kip/ft, ksi, in)</option><option value="SI">Metric (m, kN/m, GPa, mm)</option></select>
+  <label for="N">Number of spans</label>
+  <select id="N"><option value="1">1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+  <div class="row">
+   <div><label for="l">Span l (<span class="uL">m</span>)</label><input id="l" type="number" step="any" value="2"></div>
+   <div id="aBox"><label for="a">Overhang a (<span class="uL">m</span>)</label><input id="a" type="number" step="any" value="0.4"></div>
+  </div>
+  <label for="w">Uniform load w (<span class="uW">kN/m</span>)</label><input id="w" type="number" step="any" value="5">
+  <label for="lim">Deflection limit</label>
+  <select id="lim"><option value="175">L/175</option><option value="240">L/240</option><option value="360" selected>L/360</option><option value="240p">L/240 + 1/4 in</option><option value="abs">Absolute value</option></select>
+  <div id="absBox" hidden><label for="d">Max deflection (<span class="uD">mm</span>)</label><input id="d" type="number" step="any" value="5"></div>
+  <div class="note">The limit applies to the largest deflection anywhere along the beam, including the overhang tip.</div>
+ </section>
+
+ <section class="card">
+  <h2>Material and allowable stress</h2>
+  <label for="mat">Young’s modulus E</label>
+  <select id="mat"><option value="a1">6061-T6 aluminum</option><option value="a2">6063-T5 aluminum</option><option value="s50">Steel, Fy = 50 ksi</option><option value="s36">Steel, Fy = 36 ksi</option><option value="cu">Custom values</option></select>
+  <div class="row">
+   <div><label for="E">E (<span class="uE">GPa</span>)</label><input id="E" type="number" step="any" value="68.9"></div>
+   <div><label for="Fy">Yield Fy (<span class="uS">ksi</span>)</label><input id="Fy" type="number" step="any" value="35"></div>
+  </div>
+  <label for="om">Safety factor on yield</label><input id="om" type="number" step="any" value="1.67">
+  <div class="note">Allowable bending stress = Fy / factor. Allowable shear stress = 0.6 Fy / factor.</div>
+  <h2 style="margin-top:16px">Required moment of inertia</h2>
+  <div class="big" id="Ireq">–</div>
+  <div id="Ireq2" class="note"></div>
+  <div id="Sreq" class="note"></div>
+  <div id="err" class="err"></div>
+ </section>
+
+ <section class="card">
+  <h2>Section check (optional)</h2>
+  <label for="chk"><input id="chk" type="checkbox" style="width:auto;margin-right:6px">Check a section against the requirement</label>
+  <div id="secBox" hidden>
+   <label for="shape">Shape</label>
+   <select id="shape">
+    <option value="I">I shape</option><option value="T">T shape</option><option value="C">C channel</option>
+    <option value="bar">Rectangular bar</option><option value="rpipe">Rectangular pipe</option><option value="cpipe">Circular pipe</option>
+   </select>
+   <label for="axis">Bending axis</label>
+   <select id="axis"><option value="x">Strong axis (x–x)</option><option value="y">Weak axis (y–y)</option></select>
+   <div class="row"><div><label for="Lb">Unbraced length Lb (<span class="uL">ft</span>)</label><input id="Lb" type="number" step="any" value="6.5"></div><div><label for="Cb">Cb factor</label><input id="Cb" type="number" step="any" value="1"></div></div>
+   <div class="note">Lateral-torsional buckling uses the AISC 360 F2 / F11 form with the selected E and Fy, and assumes a compact section. It is checked for I shapes and rectangular bars about the strong axis. For aluminum it is a screening estimate, so verify with ADM Chapter F. Cb = 1 is conservative.</div>
+   <div id="dims" class="row"></div>
+   <div id="secOut"></div>
+  </div>
+ </section>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>Results</h2><button id="pdf" type="button" hidden>Save PDF report</button></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+   <div id="reac"></div><div id="peaks"></div>
+  </div>
+  <div class="plots"><div id="hover"><span class="note">Hover or touch a plot to read values at that point.</span></div>
+   <div><div class="note">Deflection at the required I (positive down)</div><canvas id="cy"></canvas></div>
+   <div><div class="note">Bending moment (sagging positive)</div><canvas id="cm"></canvas></div>
+   <div><div class="note">Shear force</div><canvas id="cv"></canvas></div>
+  </div>
+  <div class="note">Supports are triangles at x = 0, l, 2l, and so on. Hinges are open circles. Self-weight of the section is not included in w.</div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const SYS={SI:{lf:1000,wf:1,ef:1000,L:'m',W:'kN/m',E:'GPa',D:'mm',I:'mm⁴',dim:'mm',defE:{al:68.9,st:200},def:{l:2,a:0.4,w:5,d:5}},
+           US:{lf:12,wf:1/12,ef:1,L:'ft',W:'kip/ft',E:'ksi',D:'in',I:'in⁴',dim:'in',defE:{al:10000,st:29000},def:{l:6.5,a:1.5,w:0.35,d:0.2}}};
+const pos=Math.max;
+function beam(l,a,w,N){
+  const k0=w*l*(l-2*a)/2,S=[0,0];S[N-1]=k0/(l-a);
+  for(let k=N-2;k>=1;k--)S[k]=(k0-a*S[k+1])/(l-a);
+  const RB=(w*(l+a)**2/2+S[1]*(l+a))/l,RA=w*(l+a)+S[1]-RB,Rs=[RA,RB];
+  const P=[{x0:0,len:l+a,F:[[RA,0],[RB,l]],ps:l}];
+  for(let k=2;k<=N;k++){const R=w*l+(k<N?S[k]:0)-S[k-1];Rs.push(R);P.push({x0:(k-1)*l+a,len:l,F:[[S[k-1],0],[R,l-a]],ps:l-a});}
+  const yf=(p,s)=>p.F.reduce((t,[f,q])=>t+f*pos(0,s-q)**3/6,0)-w*s**4/24;
+  let D=0;
+  P.forEach((p,i)=>{p.D=D;p.C=-(D+yf(p,p.ps))/p.ps;p.y=s=>yf(p,s)+p.C*s+p.D;D=p.y(p.len);
+    p.V=s=>p.F.reduce((t,[f,q])=>t+(q<=s?f:0),0)-w*s;
+    p.M=s=>p.F.reduce((t,[f,q])=>t+f*pos(0,s-q),0)-w*s*s/2;});
+  const xs=[],y=[],M=[],V=[];
+  P.forEach(p=>{for(let k=0;k<=120;k++){const s=p.len*k/120;xs.push(p.x0+s);y.push(p.y(s));M.push(p.M(s));V.push(p.V(k==0?1e-9*p.len:k==120?p.len*(1-1e-9):s));}});
+  let im=0;y.forEach((v,i)=>{if(Math.abs(v)>Math.abs(y[im]))im=i});
+  return {R:{Rs,S:N==1?[]:S.slice(1)},xs,y,M,V,ymax:y[im],xmax:xs[im],ydn:Math.max(...y),yup:Math.min(...y),Mpos:Math.max(...M),Mneg:Math.min(...M),Vmax:Math.max(...V.map(Math.abs)),total:N*l+a,N};
+}
+/* section properties, dims in consistent length units */
+const SH={
+ I:{f:[['bf','Flange width',100],['tf','Flange thickness',8],['d','Overall depth',150],['tw','Web thickness',5]]},
+ T:{f:[['bf','Flange width',100],['tf','Flange thickness',8],['d','Overall depth',100],['tw','Web thickness',8]]},
+ C:{f:[['bf','Flange width',50],['tf','Flange thickness',7],['d','Overall depth',100],['tw','Web thickness',5]]},
+ bar:{f:[['b','Width',50],['h','Height',25]]},
+ rpipe:{f:[['B','Outside width',60],['H','Outside height',100],['t','Wall thickness',4]]},
+ cpipe:{f:[['D','Outside diameter',80],['t','Wall thickness',4]]}
+};
+function props0(sh,v,ax){
+  const {bf,tf,d,tw,b,h,B,H,t,D}=v;let Ix,Iy,A,e=null;
+  if(sh=='I'||sh=='C'){
+    if(!(bf>0&&tf>0&&d>0&&tw>0)) return {e:'Enter positive dimensions.'};
+    if(2*tf>=d) return {e:'Two flange thicknesses must be less than the depth.'};
+    if(tw>=bf) return {e:'Web thickness must be less than flange width.'};
+    const hw=d-2*tf;A=2*bf*tf+hw*tw;Ix=(bf*d**3-(bf-tw)*hw**3)/12;
+    if(sh=='I')Iy=(2*tf*bf**3+hw*tw**3)/12;
+    else{const xc=(bf*bf*tf+hw*tw*tw/2)/A;Iy=2*(tf*bf**3/12+bf*tf*(bf/2-xc)**2)+hw*tw**3/12+hw*tw*(xc-tw/2)**2;}
+  }else if(sh=='T'){
+    if(!(bf>0&&tf>0&&d>0&&tw>0)) return {e:'Enter positive dimensions.'};
+    if(tf>=d) return {e:'Flange thickness must be less than the depth.'};
+    const hw=d-tf,Af=bf*tf,Aw=tw*hw;A=Af+Aw;const yc=(Af*tf/2+Aw*(tf+hw/2))/A;
+    Ix=bf*tf**3/12+Af*(yc-tf/2)**2+tw*hw**3/12+Aw*(tf+hw/2-yc)**2;Iy=(tf*bf**3+hw*tw**3)/12;
+  }else if(sh=='bar'){
+    if(!(b>0&&h>0)) return {e:'Enter positive dimensions.'};
+    A=b*h;Ix=b*h**3/12;Iy=h*b**3/12;
+  }else if(sh=='rpipe'){
+    if(!(B>0&&H>0&&t>0)) return {e:'Enter positive dimensions.'};
+    if(2*t>=Math.min(B,H)) return {e:'Wall thickness must be less than half of the smaller side.'};
+    A=B*H-(B-2*t)*(H-2*t);Ix=(B*H**3-(B-2*t)*(H-2*t)**3)/12;Iy=(H*B**3-(H-2*t)*(B-2*t)**3)/12;
+  }else{
+    if(!(D>0&&t>0)) return {e:'Enter positive dimensions.'};
+    if(2*t>=D) return {e:'Wall thickness must be less than half the diameter.'};
+    A=Math.PI*(D*D-(D-2*t)**2)/4;Ix=Iy=Math.PI*(D**4-(D-2*t)**4)/64;
+  }
+  return {I:ax=='x'?Ix:Iy,A};
+}
+const fmt=(x,n=4)=>Number.isFinite(x)?(Math.abs(x)>=1e6||(x!==0&&Math.abs(x)<1e-3)?x.toExponential(3):(+x.toPrecision(n)).toString()):'–';
+const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+let sys='US';
+function buildDims(){
+  const s=SYS[sys],k=sys=='US'?1/25.4:1;
+  $('dims').innerHTML=SH[$('shape').value].f.map(([id,lab,dv])=>`<div><label for="s_${id}">${lab} (${s.dim})</label><input id="s_${id}" type="number" step="any" value="${+(dv*k).toPrecision(3)}"></div>`).join('');
+  $('dims').querySelectorAll('input').forEach(i=>i.addEventListener('input',calc));
+}
+function setUnits(){
+  sys=$('units').value;const s=SYS[sys];
+  document.querySelectorAll('.uL').forEach(e=>e.textContent=s.L);
+  document.querySelectorAll('.uW').forEach(e=>e.textContent=s.W);
+  document.querySelectorAll('.uE').forEach(e=>e.textContent=s.E);
+  document.querySelectorAll('.uD').forEach(e=>e.textContent=s.D);
+  document.querySelectorAll('.uS').forEach(e=>e.textContent=sys=='US'?'ksi':'MPa');
+  $('l').value=s.def.l;$('Lb').value=s.def.l;$('a').value=s.def.a;$('w').value=s.def.w;$('d').value=s.def.d;
+  matSel();buildDims();
+}
+const MT={a1:{E:[10000,68.9],Fy:[35,240]},a2:{E:[10000,68.9],Fy:[16,110]},s50:{E:[29000,200],Fy:[50,345]},s36:{E:[29000,200],Fy:[36,250]}};
+function matSel(){const m=$('mat').value,i=sys=='US'?0:1;if(m!='cu'){$('E').value=MT[m].E[i];$('Fy').value=MT[m].Fy[i];}calc();}
+function plot(cv,xs,ys,total,l,unit,flip,hi,pdf){
+  const dpr=pdf?2:(window.devicePixelRatio||1),W=pdf?700:cv.clientWidth,H=pdf?220:cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);if(pdf){g.fillStyle='#fff';g.fillRect(0,0,W,H);}
+  const cs=pdf?{getPropertyValue:k=>({'--mute':'#444','--line':'#bbb','--plot':'#1f5f8b','--card':'#fff'})[k]}:getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--mute').trim(),line=cs.getPropertyValue('--line').trim(),col=cs.getPropertyValue('--plot').trim();
+  const pl=54,pr=10,pt=12,pb=12,mx=Math.max(...ys.map(Math.abs))||1;
+  const X=x=>pl+(W-pl-pr)*x/total, Y=v=>(H/2)+(flip?1:-1)*(H/2-pt-6)*v/mx;
+  g.strokeStyle=line;g.lineWidth=1;g.beginPath();g.moveTo(pl,H/2);g.lineTo(W-pr,H/2);g.stroke();
+  g.fillStyle=ink;g.font='11px system-ui';g.textAlign='right';g.textBaseline='middle';
+  g.fillText(fmt(mx,3),pl-6,Y(mx));g.fillText('0',pl-6,H/2);g.fillText(fmt(-mx,3),pl-6,Y(-mx));
+  g.textAlign='left';g.fillText(unit,4,H-4);
+  g.strokeStyle=col;g.lineWidth=2;g.beginPath();xs.forEach((x,i)=>i?g.lineTo(X(x),Y(ys[i])):g.moveTo(X(x),Y(ys[i])));g.stroke();
+  g.fillStyle=ink;g.strokeStyle=ink;g.lineWidth=1;
+  Array.from({length:cur.N+1},(_,i)=>i*l).forEach(x=>{g.beginPath();g.moveTo(X(x),H/2);g.lineTo(X(x)-5,H/2+9);g.lineTo(X(x)+5,H/2+9);g.closePath();g.fill();});
+  Array.from({length:cur.N-1},(_,i)=>(i+1)*l+a_).forEach(x=>{g.beginPath();g.arc(X(x),H/2,4,0,7);g.fillStyle=cs.getPropertyValue('--card').trim();g.fill();g.stroke();});
+  if(hi>=0){const hx=X(xs[hi]);g.strokeStyle=col;g.lineWidth=1;g.setLineDash([4,3]);g.beginPath();g.moveTo(hx,pt);g.lineTo(hx,H-pb);g.stroke();g.setLineDash([]);g.fillStyle=col;g.beginPath();g.arc(hx,Y(ys[hi]),4,0,7);g.fill();}
+}
+let a_=0,last=null,hov=-1,plots=[],cur=null;
+function calc(){
+  const s=SYS[sys];$('err').textContent='';
+  const l=+$('l').value,a=+$('a').value,w=+$('w').value,E=+$('E').value;
+  if(!(l>0&&a>=0&&(+$('N').value==1||a<l)&&w>0&&E>0)){$('err').textContent='Enter positive values with 0 ≤ a < l (a = 0 gives simple spans).';$('Ireq').textContent='–';$('Ireq2').textContent='';return;}
+  const lm=$('lim').value,Ln=l*s.lf,lim=lm=='abs'?+$('d').value:lm=='240p'?Ln/240+(sys=='US'?0.25:6.35):Ln/(+lm);
+  $('absBox').hidden=lm!='abs';
+  if(!(lim>0)){$('err').textContent='Enter a positive deflection limit.';return;}
+  const L=l*s.lf,A=a*s.lf,W=w*s.wf,Em=E*s.ef;a_=A;
+  const r=beam(L,A,W,+$('N').value),yu=Math.abs(r.ymax);
+  const Ireq=yu/(Em*lim);last={r,L,A};
+  $('Ireq').textContent=fmt(Ireq)+' '+s.I;
+  $('Ireq2').innerHTML=(sys=='SI'?fmt(Ireq/1e4)+' cm⁴ · ':'')+'Limit used: '+fmt(lim)+' '+s.D+' at x = '+fmt(r.xmax/s.lf)+' '+s.L;
+  const Fy0=+$('Fy').value,om0=+$('om').value,Mm0=Math.max(Math.abs(r.Mpos),Math.abs(r.Mneg));
+  $('Sreq').textContent=Fy0>0&&om0>0?'Required section modulus S = '+(sys=='SI'?fmt(Mm0*om0/Fy0/1e3)+' cm³':fmt(Mm0*om0/Fy0)+' in³')+' (peak moment, allowable stress '+fmt(Fy0/om0)+' '+(sys=='US'?'ksi':'MPa')+')':'';
+  const F=sys=='SI'?'kN':'kip',cf=sys=='SI'?1/1000*1000:1; // N->N? reactions in N (SI) or kip (US)
+  const fr=v=>fmt(sys=='SI'?v/1000:v,4)+' '+F;
+  $('reac').innerHTML='<h2>Reactions</h2>'+r.R.Rs.map((v,i)=>kv('ABCDEFGH'[i]+' (x = '+(i==0?'0':i==1?'l':i+'l')+')',fr(v))).join('')+r.R.S.map((v,i)=>kv('Hinge force at '+(i?i+1:'')+'l + a',fr(v))).join('');
+  const mf=v=>fmt(sys=='SI'?v/1e6:v/12,4)+(sys=='SI'?' kN·m':' kip·ft');
+  $('peaks').innerHTML='<h2>Peaks</h2>'+kv('Max sagging moment',mf(r.Mpos))+kv('Max hogging moment',mf(r.Mneg))+kv('Max shear',fr(r.Vmax))+kv('Max deflection at x',fmt(r.xmax/s.lf)+' '+s.L);
+  // plots, y scaled to required I
+  const yReal=r.y.map(v=>-v/(Em*Ireq));
+  const xs=r.xs,cmf=sys=='SI'?1e-6:1/12,cvf=sys=='SI'?1e-3:1;
+  plots=[{id:'cy',ys:yReal,unit:s.D,flip:true},{id:'cm',ys:r.M.map(v=>v*cmf),unit:sys=='SI'?'kN·m':'kip·ft',flip:true},{id:'cv',ys:r.V.map(v=>v*cvf),unit:F,flip:false}];
+  cur={xs,total:r.total,L,N:r.N};drawAll();showHover();
+  // section check
+  $('secBox').hidden=!$('chk').checked;
+  if($('chk').checked){
+    const v={};SH[$('shape').value].f.forEach(([id])=>v[id]=+$('s_'+id).value);
+    const p=props($('shape').value,v,$('axis').value);
+    if(p.e){$('secOut').innerHTML=`<div class="err">${p.e}</div>`;return;}
+    if(!(+$('Fy').value>0&&+$('om').value>0)){$('secOut').innerHTML='<div class="err">Enter Fy and the safety factor.</div>';return;}
+    const ok=p.I>=Ireq,dAct=yu/(Em*p.I),Fy=+$('Fy').value,om=+$('om').value,Mm=Math.max(Math.abs(r.Mpos),Math.abs(r.Mneg)),sg=Mm*p.c/p.I,tu=r.Vmax/p.Av,Fb=Fy/om,Fv=0.6*Fy/om,sOk=sg<=Fb,tOk=tu<=Fv,sU=sys=='US'?'ksi':'MPa';
+    const lt=ltbCheck($('shape').value,v,$('axis').value,p,Em,Fy,(+$('Lb').value)*s.lf,+$('Cb').value||1,Mm,om),lOk=lt.ok!==false,all=ok&&sOk&&tOk&&lOk;
+    $('secOut').innerHTML=`<div class="badge ${all?'pass':'fail'}">${all?'PASS: deflection and stress OK':'FAIL: '+[!ok&&'deflection',!sOk&&'bending stress',!tOk&&'shear stress',!lOk&&'lateral-torsional buckling'].filter(Boolean).join(', ')+' exceeded'}</div>`+
+      kv('I provided',fmt(p.I)+' '+s.I)+kv('I required',fmt(Ireq)+' '+s.I)+kv('Ratio required / provided',fmt(Ireq/p.I,3))+
+      kv('Max deflection with section',fmt(dAct)+' '+s.D)+kv('Deflection limit',fmt(lim)+' '+s.D)+kv('Bending stress (M c / I)',fmt(sg)+' '+sU+(sOk?' OK':' exceeds'))+kv('Allowable bending stress',fmt(Fb)+' '+sU)+kv('Shear stress (V / shear area)',fmt(tu)+' '+sU+(tOk?' OK':' exceeds'))+kv('Allowable shear stress',fmt(Fv)+' '+sU)+kv('Stress ratios (bending, shear)',fmt(sg/Fb,3)+', '+fmt(tu/Fv,3))+lt.rows+kv('Section area',fmt(p.A)+' '+s.dim+'²');
+  }
+}
+['units'].forEach(i=>$(i).addEventListener('change',setUnits));
+$('mat').addEventListener('change',matSel);
+$('E').addEventListener('input',()=>{$('mat').value='cu';calc()});
+$('shape').addEventListener('change',()=>{buildDims();calc()});
+['N','l','a','w','d','om','Lb','Cb','lim','chk','axis'].forEach(i=>$(i).addEventListener('input',calc));
+$('lim').addEventListener('change',calc);$('chk').addEventListener('change',calc);
+window.addEventListener('resize',calc);
+function drawAll(){if(!cur)return;plots.forEach(p=>plot($(p.id),cur.xs,p.ys,cur.total,cur.L,p.unit,p.flip,hov));}
+function showHover(){const s=SYS[sys],h=$('hover');
+ if(hov<0||!cur){h.innerHTML='<span class="note">Hover or touch a plot to read values at that point.</span>';return;}
+ h.innerHTML=`<span><b>x</b> ${fmt(cur.xs[hov]/s.lf)} ${s.L}</span><span><b>Deflection</b> ${fmt(plots[0].ys[hov])} ${s.D} (down +)</span><span><b>Moment</b> ${fmt(plots[1].ys[hov])} ${plots[1].unit}</span><span><b>Shear</b> ${fmt(plots[2].ys[hov])} ${plots[2].unit}</span>`;}
+function move(e){if(!cur)return;const rc=e.currentTarget.getBoundingClientRect(),t=e.touches?e.touches[0]:e,x=(t.clientX-rc.left-54)/(rc.width-64)*cur.total;let b=0,bd=1e99;
+ cur.xs.forEach((v,i)=>{const d=Math.abs(v-x);if(d<bd-1e-9){bd=d;b=i}});hov=b;drawAll();showHover();}
+function leave(){hov=-1;drawAll();showHover();}
+['cy','cm','cv'].forEach(id=>{const c=$(id);c.addEventListener('mousemove',move);c.addEventListener('mouseleave',leave);c.addEventListener('touchstart',move,{passive:true});c.addEventListener('touchmove',move,{passive:true});c.addEventListener('touchend',leave);});
+
+/* PDF report (minimal PDF writer, text + JPEG plots) */
+let DL=null;
+(async()=>{try{DL=await claude.use('downloads')}catch(e){}if(DL)$('pdf').hidden=false;})();
+const asc=s=>String(s).replace(/⁴/g,'^4').replace(/²/g,'^2').replace(/[·–]/g,'-').replace(/[^\x20-\x7e]/g,'').replace(/[\\()]/g,'\\$&');
+function pdfText(){
+ const s=SYS[sys];let c='',y=750;
+ const T=(t,sz=10,b=0,x=40)=>{c+=`BT /F${b?2:1} ${sz} Tf ${x} ${y} Td (${asc(t)}) Tj ET\n`;y-=sz+4;};
+ T('Hinged continuous beam: required moment of inertia',15,1);y-=4;
+ T(($('N').value==1?'1 span':$('N').value+' spans')+', span l = '+$('l').value+' '+s.L+',  overhang a = '+$('a').value+' '+s.L+',  load w = '+$('w').value+' '+s.W);
+ T('E = '+$('E').value+' '+s.E+' ('+$('mat').selectedOptions[0].text+')');
+ T('Fy = '+$('Fy').value+' '+(sys=='US'?'ksi':'MPa')+', safety factor = '+$('om').value+' (allowable bending = Fy/factor, shear = 0.6 Fy/factor)');
+ T($('Sreq').textContent.replace('³','^3'));
+ T('Deflection criterion: '+$('lim').selectedOptions[0].text+($('lim').value=='abs'?' = '+$('d').value+' '+s.D:''));
+ y-=6;T('Required moment of inertia: '+$('Ireq').textContent,12,1);y-=6;
+ ['reac','peaks','secOut'].forEach(id=>{const e=$(id);if(id=='secOut'&&$('secBox').hidden)return;
+  const h=e.querySelector('h2');
+  if(h)T(h.textContent,11,1);
+  else{T('Section check: '+$('shape').selectedOptions[0].text+', '+$('axis').selectedOptions[0].text,11,1);
+   T(SH[$('shape').value].f.map(([i,lab])=>lab+' '+$('s_'+i).value).join(', ')+' ('+s.dim+')',10,0,50);
+   const bd=e.querySelector('.badge');if(bd)T(bd.textContent,10,1,50);}
+  e.querySelectorAll('.kv').forEach(k=>T(k.children[0].textContent+': '+k.children[1].textContent,10,0,50));y-=6;});
+ T('Self-weight of the section is not included in the load.',9);
+ return c;}
+function pdfBuild(pages,imgs){
+ const enc=new TextEncoder(),parts=[],xr=[];let off=0;
+ const add=s=>{const b=typeof s=='string'?enc.encode(s):s;parts.push(b);off+=b.length};
+ const obj=(n,b)=>{xr[n]=off;add(n+' 0 obj\n');add(b);add('\nendobj\n')};
+ const np=pages.length,ni=imgs.length;
+ add('%PDF-1.4\n');
+ obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+ obj(2,`<</Type/Pages/Kids[${pages.map((_,i)=>(5+ni+2*i)+' 0 R').join(' ')}]/Count ${np}>>`);
+ obj(3,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>');
+ obj(4,'<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>');
+ imgs.forEach((im,i)=>{const n=5+i;xr[n]=off;add(`${n} 0 obj\n<</Type/XObject/Subtype/Image/Width ${im.w}/Height ${im.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${im.d.length}>>\nstream\n`);add(im.d);add('\nendstream\nendobj\n')});
+ pages.forEach((p,i)=>{const pid=5+ni+2*i,cid=pid+1,xo=p.im.map(k=>`/Im${k} ${5+k} 0 R`).join(' ');
+  obj(pid,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R/F2 4 0 R>>/XObject<<${xo}>>>>/Contents ${cid} 0 R>>`);
+  obj(cid,`<</Length ${enc.encode(p.c).length}>>\nstream\n${p.c}\nendstream`)});
+ const n=5+ni+2*np,x0=off;
+ add(`xref\n0 ${n}\n0000000000 65535 f \n`);
+ for(let i=1;i<n;i++)add(String(xr[i]).padStart(10,'0')+' 00000 n \n');
+ add(`trailer\n<</Size ${n}/Root 1 0 R>>\nstartxref\n${x0}\n%%EOF`);
+ const out=new Uint8Array(off);let o=0;parts.forEach(b=>{out.set(b,o);o+=b.length});return out;}
+async function savePdf(){
+ if(!DL||!cur)return;
+ try{
+  const defs=['Deflection at the required I (positive down)','Bending moment (sagging positive)','Shear force'],imgs=[];
+  defs.forEach((t,i)=>{const c=document.createElement('canvas'),p=plots[i];plot(c,cur.xs,p.ys,cur.total,cur.L,p.unit,p.flip,-1,true);
+   const b=atob(c.toDataURL('image/jpeg',0.92).split(',')[1]),d=new Uint8Array(b.length);for(let k=0;k<b.length;k++)d[k]=b.charCodeAt(k);imgs.push({d,w:c.width,h:c.height});});
+  let c2='BT /F2 13 Tf 40 750 Td (Beam diagrams) Tj ET\n',y=732;
+  defs.forEach((t,i)=>{c2+=`BT /F1 10 Tf 40 ${y} Td (${asc(t)}) Tj ET\n`;y-=6;c2+=`q 532 0 0 167 40 ${y-167} cm /Im${i} Do Q\n`;y-=189;});
+  await DL.save({filename:'beam-inertia-report.pdf',data:pdfBuild([{c:pdfText(),im:[]},{c:c2,im:[0,1,2]}],imgs)});
+ }catch(e){if(!e||e.code!='declined')$('err').textContent='The PDF could not be saved.';}
+}
+$('pdf').addEventListener('click',savePdf);
+/* lateral-torsional buckling: strong-axis I shapes (AISC F2 form) and rectangular bars (F11 form) */
+function ltbCheck(sh,v,ax,p,E,Fy,Lb,Cb,M,om){
+ const na=m=>({rows:kv('Lateral-torsional buckling',m)});
+ if(ax!='x')return na('not applicable (weak axis)');
+ if(sh=='rpipe'||sh=='cpipe')return na('not applicable (closed section)');
+ if(sh!='I'&&sh!='bar')return na('not checked for this shape');
+ if(!(Lb>0))return na('enter Lb');
+ const {bf,tf,d,tw,b,h}=v;let Mn,zone,Mp,My;
+ if(sh=='bar'){Mp=Fy*b*h*h/4;My=Fy*b*h*h/6;const X=Lb*h/(b*b);
+  if(X<=0.08*E/Fy){Mn=Mp;zone='yielding';}
+  else if(X<=1.9*E/Fy){Mn=Math.min(Mp,Cb*(1.52-0.274*X*Fy/E)*My);zone='inelastic';}
+  else{Mn=Math.min(Mp,1.9*E*Cb/X*(b*h*h/6));zone='elastic';}
+ }else{
+  const hw=d-2*tf,ho=d-tf,Iy=(2*tf*bf**3+hw*tw**3)/12,Sx=p.I/(d/2),Zx=bf*tf*ho+tw*hw*hw/4,J=(2*bf*tf**3+ho*tw**3)/3,Cw=Iy*ho*ho/4,ry=Math.sqrt(Iy/p.A);
+  const nu=E>(sys=='SI'?1.4e5:2e4)?0.3:0.33,G=E/(2*(1+nu));
+  const Mcr=(L,c)=>c*Math.PI/L*Math.sqrt(E*Iy*G*J+(Math.PI*E/L)**2*Iy*Cw);
+  Mp=Fy*Zx;My=Fy*Sx;const Lp=1.76*ry*Math.sqrt(E/Fy);
+  let lo=Lp,hi=Lp*1e4;for(let i=0;i<80;i++){const mid=(lo+hi)/2;if(Mcr(mid,1)>0.7*My)lo=mid;else hi=mid;}
+  const Lr=lo;
+  if(Lb<=Lp){Mn=Mp;zone='yielding (Lb <= Lp)';}
+  else if(Lb<=Lr){Mn=Math.min(Mp,Cb*(Mp-(Mp-0.7*My)*(Lb-Lp)/(Lr-Lp)));zone='inelastic';}
+  else{Mn=Math.min(Mp,Mcr(Lb,Cb));zone='elastic';}
+ }
+ const Ma=Mn/om,ok=M<=Ma,u=sys=='US'?'kip-ft':'kN-m',f=sys=='US'?1/12:1e-6;
+ return {ok,rows:kv('LTB zone (Lb = '+fmt(Lb/SYS[sys].lf)+' '+SYS[sys].L+', Cb = '+Cb+')',zone)+kv('Allowable moment, Mn / factor',fmt(Ma*f)+' '+u+(ok?' OK':' exceeds'))+kv('Peak moment / allowable (LTB)',fmt(M/Ma,3))};
+}
+$('Fy').addEventListener('input',()=>{$('mat').value='cu';calc()});
+/* adds extreme-fiber distance c and shear area Av to the section properties */
+function props(sh,v,ax){const p=props0(sh,v,ax);if(p.e)return p;const {bf,tf,d,tw,b,h,B,H,t,D}=v,X=ax=='x';let c,Av;
+ if(sh=='I'){c=X?d/2:bf/2;Av=X?d*tw:2*bf*tf;}
+ else if(sh=='C'){const hw=d-2*tf,xc=(bf*bf*tf+hw*tw*tw/2)/p.A;c=X?d/2:Math.max(xc,bf-xc);Av=X?d*tw:2*bf*tf;}
+ else if(sh=='T'){const hw=d-tf,Af=bf*tf,Aw=tw*hw,yc=(Af*tf/2+Aw*(tf+hw/2))/p.A;c=X?Math.max(yc,d-yc):bf/2;Av=X?d*tw:bf*tf;}
+ else if(sh=='bar'){c=(X?h:b)/2;Av=p.A*2/3;}
+ else if(sh=='rpipe'){c=(X?H:B)/2;Av=2*t*(X?H:B);}
+ else{c=D/2;Av=p.A/2;}
+ p.c=c;p.Av=Av;return p;}
+
+setUnits();
+</script>
+</body>
+</html>
+
