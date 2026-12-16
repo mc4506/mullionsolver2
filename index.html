@@ -122,7 +122,7 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
    <div class="row"><div><label for="Lb">Unbraced length Lb (<span class="uL">ft</span>)</label><input id="Lb" type="number" step="any" value="6.5"></div><div><label for="Cb">Cb factor</label><input id="Cb" type="number" step="any" value="1"></div></div>
    <div class="note">Lateral-torsional buckling uses the AISC 360 F2 / F11 form with the selected E and Fy, and assumes a compact section. It is checked for I shapes and rectangular bars about the strong axis. For aluminum it is a screening estimate, so verify with ADM Chapter F. Cb = 1 is conservative.</div>
    <div id="dims" class="row"></div>
-   <div id="shNote" class="note" hidden>Male / female split mullion, simplified from the supplied profile: each half has a full-depth outer web, a face flange, and a closed tube on the other face; the male half has two interlock legs that reach past the center. Proportions (tube depth 37.8% of the depth, 19.2% center gap, and so on) scale with the depth and width. The halves interlock but are not shear-connected, so I = I male + I female, each about its own centroid. Small fingers and screw bosses are left out, which puts I about 5% below the full profile (conservative).</div>
+   <div id="shNote" class="note" hidden>Male / female split mullion, simplified from the supplied profile: each half has a full-depth outer web, a face flange, and a closed tube on the other face; the male half has two interlock legs that reach past the center. Proportions (tube depth 37.8% of the depth, 19.2% center gap, and so on) scale with the depth and width. The halves interlock but are not shear-connected, so I = I male + I female, each about its own centroid. Small fingers and screw bosses are left out, which puts I about 3–5% below the full profile (conservative). Reinforcing bars go in the open chamber, between the two male interlock legs, each against the outer web of its half and no wider than half the clear width.</div>
    <svg id="secFig" viewBox="0 0 300 250" role="img" aria-label="Cross-section diagram"></svg>
    <h2 style="margin-top:16px">Reinforcing bar (stiffener)</h2>
    <label for="stf"><input id="stf" type="checkbox" style="width:auto;margin-right:6px">Add a reinforcing bar to stiffen the section</label>
@@ -130,7 +130,7 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
    <div id="stfBox" hidden>
     <label for="bmat">Bar material</label>
     <select id="bmat"><option value="s50">Steel, Fy = 50 ksi</option><option value="s36" selected>Steel, Fy = 36 ksi</option><option value="a1">6061-T6 aluminum</option><option value="a2">6063-T5 aluminum</option><option value="cu">Custom values</option></select>
-    <div id="bcntBox" hidden><label for="bcnt">Bars in</label><select id="bcnt"><option value="2" selected>Both tubes (one bar in each half)</option><option value="m">Male tube only</option><option value="f">Female tube only</option></select></div>
+    <div id="bcntBox" hidden><label for="bcnt">Bars in</label><select id="bcnt"><option value="2" selected>Both halves (one bar against each outer web)</option><option value="m">Male half only</option><option value="f">Female half only</option></select></div>
     <div class="row">
      <div><label for="bE">Bar E (<span class="uE">ksi</span>)</label><input id="bE" type="number" step="any"></div>
      <div><label for="bFy">Bar yield Fy (<span class="uS">ksi</span>)</label><input id="bFy" type="number" step="any"></div>
@@ -141,7 +141,7 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
     </div>
     <label for="by">Bar centroid offset from the center of the opening (<span class="uDim">in</span>, + toward top)</label><input id="by" type="number" step="any" value="0">
     <div id="byRange" class="note"></div>
-    <div class="note">Non-composite: the bar runs the full length of the beam inside the section but is not shear-connected to it, so each part bends about its own centroid. Effective I = I section + n × I bar (n = bar E / section E), and the moment divides between them in proportion to stiffness. The bar must fit inside the clear opening: inside a tube or pipe, or between the flanges of a channel against the web. Bar depth is measured along the section depth. The offset positions the bar within the opening; it does not change the stiffness. The section alone carries the shear (conservative).</div>
+    <div class="note">Non-composite: the bar runs the full length of the beam inside the section but is not shear-connected to it, so each part bends about its own centroid. Effective I = I section + n × I bar (n = bar E / section E), and the moment divides between them in proportion to stiffness. The bar must fit inside the clear opening: inside a tube or pipe, between the flanges of a channel against the web, or in the open chamber of a split mullion against the outer web of its half. Bar depth is measured along the section depth. The offset positions the bar within the opening; it does not change the stiffness. The section alone carries the shear (conservative).</div>
    </div>
    <div id="secOut"></div>
   </div>
@@ -200,7 +200,7 @@ function splitGeom(v){
   const male=[[0,t,0,D],[t,wt,0,tf],[wt-t,wt,tf,Dt],[t,wt-t,Dt-t,Dt],[t,ft,D-tf,D],[xs,xs+t,ytop,D-tf],[xs,leg,ytop-t,ytop],[wt-t,wt,Dt,ymid],[wt-t,leg,ymid,ymid+t]];
   const fem=[[W-t,W,0,D],[W-wt,W-t,0,tf],[W-wt,W-wt+t,tf,Dt],[W-wt+t,W-t,Dt-t,Dt],[W-ft,W-t,D-tf,D]];
   const ok=[...male,...fem].every(([a,b,c,d])=>b>a&&d>c)&&Dt-tf-t>0&&wt-2*t>0&&ytop-t>ymid+t&&xs+t<ft;
-  return {male,fem,D,W,t,tf,Dt,wt,ft,leg,ok,cy:(tf+Dt-t)/2,cD:Dt-tf-t,cW:wt-2*t};
+  return {male,fem,D,W,t,tf,Dt,wt,ft,leg,ok,cy:(ymid+ytop)/2,cD:(ytop-t)-(ymid+t),cW:(W-2*t)/2};
 }
 /* area properties of a set of non-overlapping rectangles */
 function rectProps(R){
@@ -266,13 +266,13 @@ function drawSection(sh,v,ax,p,stf){
   let g;
   if(sh=='split'){const rp=R=>R.map(([a,b,c,d])=>rect(a,Dd-d,b-a,d-c)).join(''),G=p.G;
     g=`<path class="secS" d="${rp(G.male)}"/><path class="secS" d="${rp(G.fem)}"/><path class="secF" d="${rp(G.male)}"/><path class="secF fem" d="${rp(G.fem)}"/>`+
-      `<text x="${X(G.wt/2)}" y="${Y(Dd*0.22)}" text-anchor="middle">male</text><text x="${X(Bw-G.wt/2)}" y="${Y(Dd*0.22)}" text-anchor="middle">female</text>`;}
+      `<text x="${X(G.wt/2)}" y="${Y(Dd-G.Dt/2)+4}" text-anchor="middle">male</text><text x="${X(Bw-G.wt/2)}" y="${Y(Dd-G.Dt/2)+4}" text-anchor="middle">female</text>`;}
   else g=`<path class="sec" fill-rule="evenodd" d="${path}"/>`;
   // stiffener bar
   const cv=cavity(sh,v);
   if(stf&&cv){const bw=+$('bw').value,bh=+$('bh').value,by=+$('by').value;
     if(bw>0&&bh>0){const n=(+$('bE').value)/(+$('E').value),bad=!!stiffened(sh,v,ax,p,{bw,bh,by},n>0?n:1).e;
-      const bc=$('bcnt').value,bxs=cv.split?[...(bc!='f'?[cv.split.wt/2-bw/2]:[]),...(bc!='m'?[Bw-cv.split.wt/2-bw/2]:[])]:[sh=='C'?tw:Bw/2-bw/2];
+      const bc=$('bcnt').value,bxs=cv.split?[...(bc!='f'?[cv.split.t]:[]),...(bc!='m'?[Bw-cv.split.t-bw]:[])]:[sh=='C'?tw:Bw/2-bw/2];
       const byTop=(cv.split?Dd-cv.split.cy:Dd/2)-by-bh/2;
       bxs.forEach(bx=>g+=`<path class="stb${bad?' bad':''}" d="${rect(bx,byTop,bw,bh)}"/>`);
       if(bad)g+=`<text x="${W-4}" y="12" text-anchor="end" style="fill:var(--bad);font-weight:650">Bar does not fit</text>`;}}
@@ -403,7 +403,7 @@ function calc(){
   const cv=cavity(sh,v);$('stfNA').hidden=!(stf&&!cv);if(!cv)$('stfBox').hidden=true;
   if(stf&&cv){
     const bar={bw:+$('bw').value,bh:+$('bh').value,by:+$('by').value,k:$('bcnt').value=='2'?2:1},mo=bar.bw>0&&bar.bh>0?maxOffset(cv,bar.bw,bar.bh):-1;
-    $('byRange').textContent=`Clear opening: depth ${fmt(cv.Dd)} ${s.dim}, width ${fmt(cv.Bw)} ${s.dim}`+(cv.ri?' (round)':'')+(mo>=0?`. Allowed offset: ${fmt(-mo)} to ${fmt(mo)} ${s.dim}.`:'.');
+    $('byRange').textContent=`Clear opening: depth ${fmt(cv.Dd)} ${s.dim}, width ${fmt(cv.Bw)} ${s.dim}`+(cv.ri?' (round)':'')+(cv.split?' per bar':'')+(mo>=0?`. Allowed offset: ${fmt(-mo)} to ${fmt(mo)} ${s.dim}.`:'.');
     n=(+$('bE').value)/E;bFy=+$('bFy').value;
     cp=stiffened(sh,v,ax,p,bar,n);
     if(cp.e){out.innerHTML=`<div class="err">${cp.e}</div>`;return;}
