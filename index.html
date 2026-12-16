@@ -49,6 +49,15 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
 @media print{:root{--bg:#fff}button{display:none}.card{break-inside:avoid}#hover{position:static}}
 .plots{margin-top:14px;display:grid;gap:10px}
 .note{font-size:12.5px;color:var(--mute);margin-top:10px}
+#secFig{display:block;width:100%;max-width:340px;height:auto;margin:12px auto 0;font:11px system-ui,-apple-system,sans-serif}
+#secFig .sec{fill:var(--acc);fill-opacity:.22;stroke:var(--acc);stroke-width:1.5}
+#secFig .stb{fill:#d9822b;fill-opacity:.45;stroke:#d9822b;stroke-width:1.5}
+#secFig .stb.bad{fill:var(--bad);fill-opacity:.25;stroke:var(--bad);stroke-dasharray:4 3}
+#secFig .dim{stroke:var(--mute);stroke-width:1;fill:none}
+#secFig text{fill:var(--mute)}
+#secFig .ax{stroke:var(--mute);stroke-width:1;stroke-dasharray:6 3 1 3}
+#secFig .ax.on{stroke:var(--ink);stroke-width:1.6}
+#secFig text.on{fill:var(--ink);font-weight:650}
 @media (max-width:480px){.row{grid-template-columns:1fr}}
 </style>
 </head>
@@ -105,6 +114,7 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
    <div class="row"><div><label for="Lb">Unbraced length Lb (<span class="uL">ft</span>)</label><input id="Lb" type="number" step="any" value="6.5"></div><div><label for="Cb">Cb factor</label><input id="Cb" type="number" step="any" value="1"></div></div>
    <div class="note">Lateral-torsional buckling uses the AISC 360 F2 / F11 form with the selected E and Fy, and assumes a compact section. It is checked for I shapes and rectangular bars about the strong axis. For aluminum it is a screening estimate, so verify with ADM Chapter F. Cb = 1 is conservative.</div>
    <div id="dims" class="row"></div>
+   <svg id="secFig" viewBox="0 0 300 250" role="img" aria-label="Cross-section diagram"></svg>
    <h2 style="margin-top:16px">Reinforcing bar (stiffener)</h2>
    <label for="stf"><input id="stf" type="checkbox" style="width:auto;margin-right:6px">Add a reinforcing bar to stiffen the section</label>
    <div id="stfNA" class="note" hidden>A reinforcing bar can be added to a rectangular pipe, circular pipe or C channel, where it fits inside the section.</div>
@@ -199,6 +209,48 @@ function props0(sh,v,ax){
     A=Math.PI*(D*D-(D-2*t)**2)/4;Ix=Iy=Math.PI*(D**4-(D-2*t)**4)/64;
   }
   return {I:ax=='x'?Ix:Iy,Ix,Iy,A};
+}
+/* cross-section diagram, drawn to scale. Coordinates: x from left (web back for C), y down from the top. */
+function drawSection(sh,v,ax,p,stf){
+  const svg=$('secFig'),u=SYS[sys].dim,W=300,H=250,L=56,R=24,T=32,Bm=46;
+  if(p.e){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Enter valid dimensions to see the section.</text>`;return;}
+  const {bf,tf,d,tw,b,h,B,H:Hh,t,D}=v;
+  const Bw={I:bf,T:bf,C:bf,bar:b,rpipe:B,cpipe:D}[sh],Dd={I:d,T:d,C:d,bar:h,rpipe:Hh,cpipe:D}[sh];
+  const k=Math.min((W-L-R)/Bw,(H-T-Bm)/Dd),x0=L+((W-L-R)-Bw*k)/2,y0=T+((H-T-Bm)-Dd*k)/2;
+  const X=x=>+(x0+x*k).toFixed(2),Y=y=>+(y0+y*k).toFixed(2);
+  const poly=pts=>'M'+pts.map(([x,y])=>X(x)+' '+Y(y)).join('L')+'Z';
+  const rect=(x,y,w,hh)=>poly([[x,y],[x+w,y],[x+w,y+hh],[x,y+hh]]);
+  let path,xc=Bw/2,yc=Dd/2;
+  if(sh=='I')path=poly([[0,0],[bf,0],[bf,tf],[(bf+tw)/2,tf],[(bf+tw)/2,d-tf],[bf,d-tf],[bf,d],[0,d],[0,d-tf],[(bf-tw)/2,d-tf],[(bf-tw)/2,tf],[0,tf]]);
+  else if(sh=='T'){path=poly([[0,0],[bf,0],[bf,tf],[(bf+tw)/2,tf],[(bf+tw)/2,d],[(bf-tw)/2,d],[(bf-tw)/2,tf],[0,tf]]);
+    const hw=d-tf;yc=(bf*tf*tf/2+tw*hw*(tf+hw/2))/(bf*tf+tw*hw);}
+  else if(sh=='C'){path=poly([[0,0],[bf,0],[bf,tf],[tw,tf],[tw,d-tf],[bf,d-tf],[bf,d],[0,d]]);
+    const hw=d-2*tf;xc=(bf*bf*tf+hw*tw*tw/2)/(2*bf*tf+hw*tw);}
+  else if(sh=='bar')path=rect(0,0,b,h);
+  else if(sh=='rpipe')path=rect(0,0,B,Hh)+rect(t,t,B-2*t,Hh-2*t);
+  else{const cx=X(D/2),cy=Y(D/2),ro=D/2*k,ri=(D/2-t)*k,c=r=>`M${cx-r} ${cy}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`;path=c(ro)+c(ri);}
+  let g=`<path class="sec" fill-rule="evenodd" d="${path}"/>`;
+  // stiffener bar
+  const cv=cavity(sh,v);
+  if(stf&&cv){const bw=+$('bw').value,bh=+$('bh').value,by=+$('by').value;
+    if(bw>0&&bh>0){const n=(+$('bE').value)/(+$('E').value),bad=!!stiffened(sh,v,ax,p,{bw,bh,by},n>0?n:1).e;
+      const bx=sh=='C'?tw:Bw/2-bw/2,byTop=Dd/2-by-bh/2;
+      g+=`<path class="stb${bad?' bad':''}" d="${rect(bx,byTop,bw,bh)}"/>`;
+      if(bad)g+=`<text x="${W-4}" y="12" text-anchor="end" style="fill:var(--bad);font-weight:650">Bar does not fit</text>`;}}
+  // centroidal axes, bending axis highlighted
+  const onX=ax=='x',ext=10;
+  g+=`<line class="ax${onX?' on':''}" x1="${X(0)-ext}" y1="${Y(yc)}" x2="${X(Bw)+ext}" y2="${Y(yc)}"/>`+
+     `<text class="${onX?'on':''}" x="${X(Bw)+ext+3}" y="${Y(yc)+4}">x</text>`+
+     `<line class="ax${onX?'':' on'}" x1="${X(xc)}" y1="${Y(0)-ext}" x2="${X(xc)}" y2="${Y(Dd)+ext}"/>`+
+     `<text class="${onX?'':'on'}" x="${X(xc)+4}" y="${Y(0)-ext+2}">y</text>`;
+  // overall dimensions
+  const f=x=>fmt(x,3)+' '+u,dy=Y(Dd)+22,dx=X(0)-26,tick=(x1,y1,x2,y2)=>`<line class="dim" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  g+=tick(X(0),dy,X(Bw),dy)+tick(X(0),dy-4,X(0),dy+4)+tick(X(Bw),dy-4,X(Bw),dy+4)+
+     `<text x="${(X(0)+X(Bw))/2}" y="${dy+14}" text-anchor="middle">${f(Bw)}</text>`+
+     tick(dx,Y(0),dx,Y(Dd))+tick(dx-4,Y(0),dx+4,Y(0))+tick(dx-4,Y(Dd),dx+4,Y(Dd))+
+     `<text x="${dx-6}" y="${(Y(0)+Y(Dd))/2}" text-anchor="middle" transform="rotate(-90 ${dx-6} ${(Y(0)+Y(Dd))/2})">${f(Dd)}</text>`;
+  g+=`<text x="4" y="12">Bending about ${onX?'x–x':'y–y'}</text>`;
+  svg.innerHTML=g;
 }
 /* clear opening a reinforcing bar can sit in, or null if the shape has none.
    Dd = clear depth, Bw = clear width, ri = inner radius for a circular pipe */
@@ -297,7 +349,7 @@ function calc(){
   const sh=$('shape').value,ax=$('axis').value,stf=$('stf').checked,out=$('secOut'),sU=sys=='US'?'ksi':'MPa';
   $('stfBox').hidden=!stf;$('byRange').textContent='';
   const v={};SH[sh].f.forEach(([id])=>v[id]=+$('s_'+id).value);
-  const p=props(sh,v,ax);
+  const p=props(sh,v,ax);drawSection(sh,v,ax,p,stf);
   if(p.e){out.innerHTML=`<div class="err">${p.e}</div>`;return;}
   if(!(+$('Fy').value>0&&+$('om').value>0)){out.innerHTML='<div class="err">Enter Fy and the safety factor.</div>';return;}
   const Fy=+$('Fy').value,om=+$('om').value,Mm=Math.max(Math.abs(r.Mpos),Math.abs(r.Mneg));
