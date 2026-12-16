@@ -93,9 +93,8 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
  </section>
 
  <section class="card">
-  <h2>Section check (optional)</h2>
-  <label for="chk"><input id="chk" type="checkbox" style="width:auto;margin-right:6px">Check a section against the requirement</label>
-  <div id="secBox" hidden>
+  <h2>Section check</h2>
+  <div id="secBox">
    <label for="shape">Shape</label>
    <select id="shape">
     <option value="I">I shape</option><option value="T">T shape</option><option value="C">C channel</option>
@@ -106,6 +105,23 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
    <div class="row"><div><label for="Lb">Unbraced length Lb (<span class="uL">ft</span>)</label><input id="Lb" type="number" step="any" value="6.5"></div><div><label for="Cb">Cb factor</label><input id="Cb" type="number" step="any" value="1"></div></div>
    <div class="note">Lateral-torsional buckling uses the AISC 360 F2 / F11 form with the selected E and Fy, and assumes a compact section. It is checked for I shapes and rectangular bars about the strong axis. For aluminum it is a screening estimate, so verify with ADM Chapter F. Cb = 1 is conservative.</div>
    <div id="dims" class="row"></div>
+   <h2 style="margin-top:16px">Reinforcing bar (stiffener)</h2>
+   <label for="stf"><input id="stf" type="checkbox" style="width:auto;margin-right:6px">Add a reinforcing bar to stiffen the section</label>
+   <div id="stfBox" hidden>
+    <label for="bmat">Bar material</label>
+    <select id="bmat"><option value="s50">Steel, Fy = 50 ksi</option><option value="s36" selected>Steel, Fy = 36 ksi</option><option value="a1">6061-T6 aluminum</option><option value="a2">6063-T5 aluminum</option><option value="cu">Custom values</option></select>
+    <div class="row">
+     <div><label for="bE">Bar E (<span class="uE">ksi</span>)</label><input id="bE" type="number" step="any"></div>
+     <div><label for="bFy">Bar yield Fy (<span class="uS">ksi</span>)</label><input id="bFy" type="number" step="any"></div>
+    </div>
+    <div class="row">
+     <div><label for="bw">Bar width (<span class="uDim">in</span>)</label><input id="bw" type="number" step="any"></div>
+     <div><label for="bh">Bar depth (<span class="uDim">in</span>)</label><input id="bh" type="number" step="any"></div>
+    </div>
+    <label for="by">Bar centroid offset from mid-depth (<span class="uDim">in</span>, + toward top)</label><input id="by" type="number" step="any" value="0">
+    <div id="byRange" class="note"></div>
+    <div class="note">The bar runs the full length of the beam and is fully connected, so the section and bar bend together (transformed section, n = bar E / section E). Bar depth is measured along the section depth and cannot exceed it; bar width cannot exceed the section width. The bar is centered across the width and its area is added to the section (it is assumed to sit in a cavity or against the section, not overlap it). The section alone carries the shear, and the lateral-torsional buckling check uses the section alone with its share of the moment.</div>
+   </div>
    <div id="secOut"></div>
   </div>
  </section>
@@ -181,7 +197,31 @@ function props0(sh,v,ax){
     if(2*t>=D) return {e:'Wall thickness must be less than half the diameter.'};
     A=Math.PI*(D*D-(D-2*t)**2)/4;Ix=Iy=Math.PI*(D**4-(D-2*t)**4)/64;
   }
-  return {I:ax=='x'?Ix:Iy,A};
+  return {I:ax=='x'?Ix:Iy,Ix,Iy,A};
+}
+/* overall depth and width of the section, and the offset of its centroid from mid-depth (+ toward top / T flange) and from mid-width */
+function outline(sh,v,p){
+  const {bf,tf,d,tw,b,h,B,H,D}=v;
+  if(sh=='I')return {Dd:d,Bw:bf,ey:0,ex:0};
+  if(sh=='T'){const hw=d-tf,Af=bf*tf,Aw=tw*hw,yc=(Af*tf/2+Aw*(tf+hw/2))/p.A;return {Dd:d,Bw:bf,ey:d/2-yc,ex:0};}
+  if(sh=='C'){const hw=d-2*tf,xc=(bf*bf*tf+hw*tw*tw/2)/p.A;return {Dd:d,Bw:bf,ey:0,ex:xc-bf/2};}
+  if(sh=='bar')return {Dd:h,Bw:b,ey:0,ex:0};
+  if(sh=='rpipe')return {Dd:H,Bw:B,ey:0,ex:0};
+  return {Dd:D,Bw:D,ey:0,ex:0};
+}
+/* transformed section: section plus a bar (width bw, depth bh, centroid offset by from mid-depth, centered across the width), n = E bar / E section.
+   Returns I in section-material units, extreme-fiber distances for section and bar, and the moment share carried by the section. */
+function composite(sh,v,ax,p,bar,n){
+  const o=outline(sh,v,p),{bw,bh,by}=bar,tol=1e-9*o.Dd;
+  if(!(bw>0&&bh>0))return {e:'Enter a positive bar width and depth.'};
+  if(!(n>0))return {e:'Enter a positive bar E.'};
+  if(bh>o.Dd+tol)return {e:`Bar depth (${fmt(bh)}) cannot exceed the section depth (${fmt(o.Dd)}).`};
+  if(bw>o.Bw+tol)return {e:`Bar width (${fmt(bw)}) cannot exceed the section width (${fmt(o.Bw)}).`};
+  if(Math.abs(by)+bh/2>o.Dd/2+tol)return {e:`The bar must stay within the section depth: offset must be between ${fmt(-(o.Dd-bh)/2)} and ${fmt((o.Dd-bh)/2)}.`};
+  const X=ax=='x',Ab=bw*bh,nA=n*Ab,A=p.A;
+  const eh=X?o.ey:o.ex,eb=X?by:0,Ib=X?bw*bh**3/12:bh*bw**3/12,Ih=X?p.Ix:p.Iy,half=(X?o.Dd:o.Bw)/2,hb=(X?bh:bw)/2;
+  const zc=(A*eh+nA*eb)/(A+nA),IhC=Ih+A*(eh-zc)**2,IbC=n*(Ib+Ab*(eb-zc)**2),I=IhC+IbC;
+  return {I,IhC,IbC,ch:half+Math.abs(zc),cb:Math.abs(eb-zc)+hb,zc,share:IhC/I,Ab};
 }
 const fmt=(x,n=4)=>Number.isFinite(x)?(Math.abs(x)>=1e6||(x!==0&&Math.abs(x)<1e-3)?x.toExponential(3):(+x.toPrecision(n)).toString()):'–';
 const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`;
@@ -198,10 +238,13 @@ function setUnits(){
   document.querySelectorAll('.uE').forEach(e=>e.textContent=s.E);
   document.querySelectorAll('.uD').forEach(e=>e.textContent=s.D);
   document.querySelectorAll('.uS').forEach(e=>e.textContent=sys=='US'?'ksi':'MPa');
+  document.querySelectorAll('.uDim').forEach(e=>e.textContent=s.dim);
   $('l').value=s.def.l;$('Lb').value=s.def.l;$('a').value=s.def.a;$('w').value=s.def.w;$('d').value=s.def.d;
-  matSel();buildDims();
+  const k=sys=='US'?1/25.4:1;$('bw').value=+(12*k).toPrecision(3);$('bh').value=+(100*k).toPrecision(3);$('by').value=0;
+  buildDims();bmatSel(true);matSel();
 }
 const MT={a1:{E:[10000,68.9],Fy:[35,240]},a2:{E:[10000,68.9],Fy:[16,110]},s50:{E:[29000,200],Fy:[50,345]},s36:{E:[29000,200],Fy:[36,250]}};
+function bmatSel(quiet){const m=$('bmat').value,i=sys=='US'?0:1;if(m!='cu'){$('bE').value=MT[m].E[i];$('bFy').value=MT[m].Fy[i];}if(!quiet)calc();}
 function matSel(){const m=$('mat').value,i=sys=='US'?0:1;if(m!='cu'){$('E').value=MT[m].E[i];$('Fy').value=MT[m].Fy[i];}calc();}
 function plot(cv,xs,ys,total,l,unit,flip,hi,pdf){
   const dpr=pdf?2:(window.devicePixelRatio||1),W=pdf?700:cv.clientWidth,H=pdf?220:cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
@@ -244,26 +287,47 @@ function calc(){
   const xs=r.xs,cmf=sys=='SI'?1e-6:1/12,cvf=sys=='SI'?1e-3:1;
   plots=[{id:'cy',ys:yReal,unit:s.D,flip:true},{id:'cm',ys:r.M.map(v=>v*cmf),unit:sys=='SI'?'kN·m':'kip·ft',flip:true},{id:'cv',ys:r.V.map(v=>v*cvf),unit:F,flip:false}];
   cur={xs,total:r.total,L,N:r.N};drawAll();showHover();
-  // section check
-  $('secBox').hidden=!$('chk').checked;
-  if($('chk').checked){
-    const v={};SH[$('shape').value].f.forEach(([id])=>v[id]=+$('s_'+id).value);
-    const p=props($('shape').value,v,$('axis').value);
-    if(p.e){$('secOut').innerHTML=`<div class="err">${p.e}</div>`;return;}
-    if(!(+$('Fy').value>0&&+$('om').value>0)){$('secOut').innerHTML='<div class="err">Enter Fy and the safety factor.</div>';return;}
-    const ok=p.I>=Ireq,dAct=yu/(Em*p.I),Fy=+$('Fy').value,om=+$('om').value,Mm=Math.max(Math.abs(r.Mpos),Math.abs(r.Mneg)),sg=Mm*p.c/p.I,tu=r.Vmax/p.Av,Fb=Fy/om,Fv=0.6*Fy/om,sOk=sg<=Fb,tOk=tu<=Fv,sU=sys=='US'?'ksi':'MPa';
-    const lt=ltbCheck($('shape').value,v,$('axis').value,p,Em,Fy,(+$('Lb').value)*s.lf,+$('Cb').value||1,Mm,om),lOk=lt.ok!==false,all=ok&&sOk&&tOk&&lOk;
-    $('secOut').innerHTML=`<div class="badge ${all?'pass':'fail'}">${all?'PASS: deflection and stress OK':'FAIL: '+[!ok&&'deflection',!sOk&&'bending stress',!tOk&&'shear stress',!lOk&&'lateral-torsional buckling'].filter(Boolean).join(', ')+' exceeded'}</div>`+
-      kv('I provided',fmt(p.I)+' '+s.I)+kv('I required',fmt(Ireq)+' '+s.I)+kv('Ratio required / provided',fmt(Ireq/p.I,3))+
-      kv('Max deflection with section',fmt(dAct)+' '+s.D)+kv('Deflection limit',fmt(lim)+' '+s.D)+kv('Bending stress (M c / I)',fmt(sg)+' '+sU+(sOk?' OK':' exceeds'))+kv('Allowable bending stress',fmt(Fb)+' '+sU)+kv('Shear stress (V / shear area)',fmt(tu)+' '+sU+(tOk?' OK':' exceeds'))+kv('Allowable shear stress',fmt(Fv)+' '+sU)+kv('Stress ratios (bending, shear)',fmt(sg/Fb,3)+', '+fmt(tu/Fv,3))+lt.rows+kv('Section area',fmt(p.A)+' '+s.dim+'²');
+  // section check (always on), with an optional reinforcing bar
+  const sh=$('shape').value,ax=$('axis').value,stf=$('stf').checked,out=$('secOut'),sU=sys=='US'?'ksi':'MPa';
+  $('stfBox').hidden=!stf;$('byRange').textContent='';
+  const v={};SH[sh].f.forEach(([id])=>v[id]=+$('s_'+id).value);
+  const p=props(sh,v,ax);
+  if(p.e){out.innerHTML=`<div class="err">${p.e}</div>`;return;}
+  if(!(+$('Fy').value>0&&+$('om').value>0)){out.innerHTML='<div class="err">Enter Fy and the safety factor.</div>';return;}
+  const Fy=+$('Fy').value,om=+$('om').value,Mm=Math.max(Math.abs(r.Mpos),Math.abs(r.Mneg));
+  let It=p.I,ch=p.c,cp=null,bFy=0,n=0;
+  if(stf){
+    const bar={bw:+$('bw').value,bh:+$('bh').value,by:+$('by').value},o=outline(sh,v,p);
+    if(bar.bh>0&&bar.bh<=o.Dd)$('byRange').textContent=`Allowed offset: ${fmt(-(o.Dd-bar.bh)/2)} to ${fmt((o.Dd-bar.bh)/2)} ${s.dim} (section depth ${fmt(o.Dd)} ${s.dim}, width ${fmt(o.Bw)} ${s.dim}).`;
+    n=(+$('bE').value)/E;bFy=+$('bFy').value;
+    cp=composite(sh,v,ax,p,bar,n);
+    if(cp.e){out.innerHTML=`<div class="err">${cp.e}</div>`;return;}
+    if(!(bFy>0)){out.innerHTML='<div class="err">Enter the bar yield Fy.</div>';return;}
+    It=cp.I;ch=cp.ch;
   }
+  const ok=It>=Ireq,dAct=yu/(Em*It),sg=Mm*ch/It,tu=r.Vmax/p.Av,Fb=Fy/om,Fv=0.6*Fy/om,sOk=sg<=Fb,tOk=tu<=Fv;
+  const sgb=cp?n*Mm*cp.cb/It:0,Fbb=bFy/om,bOk=!cp||sgb<=Fbb;
+  const lt=ltbCheck(sh,v,ax,p,Em,Fy,(+$('Lb').value)*s.lf,+$('Cb').value||1,cp?Mm*cp.share:Mm,om),lOk=lt.ok!==false,all=ok&&sOk&&tOk&&bOk&&lOk;
+  const IL=cp?'I provided (section + bar, transformed to section material)':'I provided';
+  out.innerHTML=`<div class="badge ${all?'pass':'fail'}">${all?'PASS: deflection and stress OK':'FAIL: '+[!ok&&'deflection',!sOk&&'bending stress',!bOk&&'bar bending stress',!tOk&&'shear stress',!lOk&&'lateral-torsional buckling'].filter(Boolean).join(', ')+' exceeded'}</div>`+
+    kv(IL,fmt(It)+' '+s.I)+
+    (cp?kv('I of section alone (own axis)',fmt(p.I)+' '+s.I)+kv('Stiffness added by bar',fmt(It-p.I)+' '+s.I+' (+'+fmt((It/p.I-1)*100,3)+'%)')+kv('Modular ratio n (bar E / section E)',fmt(n,3))+kv('Neutral axis shift from section centroid',fmt(Math.abs(cp.zc-(ax=='x'?outline(sh,v,p).ey:outline(sh,v,p).ex)),3)+' '+s.dim):'')+
+    kv('I required',fmt(Ireq)+' '+s.I)+kv('Ratio required / provided',fmt(Ireq/It,3))+
+    kv('Max deflection with section',fmt(dAct)+' '+s.D)+kv('Deflection limit',fmt(lim)+' '+s.D)+
+    kv(cp?'Section bending stress (M c / I)':'Bending stress (M c / I)',fmt(sg)+' '+sU+(sOk?' OK':' exceeds'))+kv('Allowable bending stress',fmt(Fb)+' '+sU)+
+    (cp?kv('Bar bending stress (n M c / I)',fmt(sgb)+' '+sU+(bOk?' OK':' exceeds'))+kv('Bar allowable bending stress',fmt(Fbb)+' '+sU)+kv('Share of moment carried by section',fmt(cp.share*100,3)+'%'):'')+
+    kv('Shear stress (V / shear area)',fmt(tu)+' '+sU+(tOk?' OK':' exceeds'))+kv('Allowable shear stress',fmt(Fv)+' '+sU)+
+    kv('Stress ratios (bending'+(cp?', bar':'')+', shear)',fmt(sg/Fb,3)+(cp?', '+fmt(sgb/Fbb,3):'')+', '+fmt(tu/Fv,3))+lt.rows+
+    kv('Section area',fmt(p.A)+' '+s.dim+'²')+(cp?kv('Bar area',fmt(cp.Ab)+' '+s.dim+'²'):'');
 }
 ['units'].forEach(i=>$(i).addEventListener('change',setUnits));
 $('mat').addEventListener('change',matSel);
 $('E').addEventListener('input',()=>{$('mat').value='cu';calc()});
 $('shape').addEventListener('change',()=>{buildDims();calc()});
-['N','l','a','w','d','om','Lb','Cb','lim','chk','axis'].forEach(i=>$(i).addEventListener('input',calc));
-$('lim').addEventListener('change',calc);$('chk').addEventListener('change',calc);
+['N','l','a','w','d','om','Lb','Cb','lim','axis','bw','bh','by'].forEach(i=>$(i).addEventListener('input',calc));
+$('lim').addEventListener('change',calc);$('stf').addEventListener('change',calc);
+$('bmat').addEventListener('change',()=>bmatSel());
+['bE','bFy'].forEach(i=>$(i).addEventListener('input',()=>{$('bmat').value='cu';calc()}));
 window.addEventListener('resize',calc);
 function drawAll(){if(!cur)return;plots.forEach(p=>plot($(p.id),cur.xs,p.ys,cur.total,cur.L,p.unit,p.flip,hov));}
 function showHover(){const s=SYS[sys],h=$('hover');
@@ -288,11 +352,13 @@ function pdfText(){
  T($('Sreq').textContent.replace('³','^3'));
  T('Deflection criterion: '+$('lim').selectedOptions[0].text+($('lim').value=='abs'?' = '+$('d').value+' '+s.D:''));
  y-=6;T('Required moment of inertia: '+$('Ireq').textContent,12,1);y-=6;
- ['reac','peaks','secOut'].forEach(id=>{const e=$(id);if(id=='secOut'&&$('secBox').hidden)return;
+ ['reac','peaks','secOut'].forEach(id=>{const e=$(id);
   const h=e.querySelector('h2');
   if(h)T(h.textContent,11,1);
   else{T('Section check: '+$('shape').selectedOptions[0].text+', '+$('axis').selectedOptions[0].text,11,1);
    T(SH[$('shape').value].f.map(([i,lab])=>lab+' '+$('s_'+i).value).join(', ')+' ('+s.dim+')',10,0,50);
+   if($('stf').checked){T('Reinforcing bar: '+$('bmat').selectedOptions[0].text+', E = '+$('bE').value+' '+s.E+', Fy = '+$('bFy').value+' '+(sys=='US'?'ksi':'MPa'),10,0,50);
+    T('Bar width '+$('bw').value+', depth '+$('bh').value+', centroid offset from mid-depth '+$('by').value+' ('+s.dim+', + toward top)',10,0,50);}
    const bd=e.querySelector('.badge');if(bd)T(bd.textContent,10,1,50);}
   e.querySelectorAll('.kv').forEach(k=>T(k.children[0].textContent+': '+k.children[1].textContent,10,0,50));y-=6;});
  T('Self-weight of the section is not included in the load.',9);

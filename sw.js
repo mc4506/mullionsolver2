@@ -1,4 +1,4 @@
-const VERSION = 'hinged-beam-v1';
+const VERSION = 'hinged-beam-v2';
 const CORE = [
   './',
   './index.html',
