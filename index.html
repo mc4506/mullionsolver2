@@ -21,10 +21,10 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <style>
-:root{--bg:#f3f5f7;--card:#fff;--ink:#17212b;--mute:#5d6b79;--line:#d5dce3;--acc:#1f5f8b;--ok:#17703b;--okbg:#e2f3e8;--bad:#a4261d;--badbg:#fbe4e1;--plot:#1f5f8b;
+:root{--bg:#f3f5f7;--card:#fff;--ink:#17212b;--mute:#5d6b79;--line:#d5dce3;--acc:#1f5f8b;--ok:#17703b;--okbg:#e2f3e8;--bad:#a4261d;--badbg:#fbe4e1;--plot:#1f5f8b;--p1:#1f5f8b;--p2:#c2510f;--p3:#15803d;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181f;--card:#1a232d;--ink:#e6ecf2;--mute:#97a5b3;--line:#2e3b48;--acc:#6db3e3;--ok:#6fd195;--okbg:#17352299;--bad:#ff8f84;--badbg:#44201d99;--plot:#6db3e3}}
-:root[data-theme="dark"]{--bg:#12181f;--card:#1a232d;--ink:#e6ecf2;--mute:#97a5b3;--line:#2e3b48;--acc:#6db3e3;--ok:#6fd195;--okbg:#17352299;--bad:#ff8f84;--badbg:#44201d99;--plot:#6db3e3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181f;--card:#1a232d;--ink:#e6ecf2;--mute:#97a5b3;--line:#2e3b48;--acc:#6db3e3;--ok:#6fd195;--okbg:#17352299;--bad:#ff8f84;--badbg:#44201d99;--plot:#6db3e3;--p1:#6db3e3;--p2:#f59e5b;--p3:#5fd08a}}
+:root[data-theme="dark"]{--bg:#12181f;--card:#1a232d;--ink:#e6ecf2;--mute:#97a5b3;--line:#2e3b48;--acc:#6db3e3;--ok:#6fd195;--okbg:#17352299;--bad:#ff8f84;--badbg:#44201d99;--plot:#6db3e3;--p1:#6db3e3;--p2:#f59e5b;--p3:#5fd08a}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
@@ -46,6 +46,11 @@ canvas{width:100%;height:170px;display:block;cursor:crosshair;touch-action:pan-y
 button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
 #hover{min-height:38px;display:flex;flex-wrap:wrap;gap:4px 18px;font-variant-numeric:tabular-nums;padding:8px 10px;border:1px solid var(--line);border-radius:6px;position:sticky;top:0;background:var(--card);z-index:2}
 #hover b{font-weight:600}
+.pl{border:1px solid var(--line);border-left:4px solid var(--pc);border-radius:6px;padding:8px 10px 6px;background:color-mix(in srgb,var(--pc) 4%,var(--card))}
+.pl .pt{font-size:13px;font-weight:650;color:var(--pc);margin:0 0 4px;display:flex;justify-content:space-between;gap:8px}
+.pl .pt span{font-weight:400;color:var(--mute);font-size:12px}
+#pl-y{--pc:var(--p1)}#pl-m{--pc:var(--p2)}#pl-v{--pc:var(--p3)}
+#hover .h1 b{color:var(--p1)}#hover .h2 b{color:var(--p2)}#hover .h3 b{color:var(--p3)}
 @media print{:root{--bg:#fff}button{display:none}.card{break-inside:avoid}#hover{position:static}}
 .plots{margin-top:14px;display:grid;gap:10px}
 .note{font-size:12.5px;color:var(--mute);margin-top:10px}
@@ -144,9 +149,9 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
    <div id="reac"></div><div id="peaks"></div>
   </div>
   <div class="plots"><div id="hover"><span class="note">Hover or touch a plot to read values at that point.</span></div>
-   <div><div class="note">Deflection at the required I (positive down)</div><canvas id="cy"></canvas></div>
-   <div><div class="note">Bending moment (sagging positive)</div><canvas id="cm"></canvas></div>
-   <div><div class="note">Shear force</div><canvas id="cv"></canvas></div>
+   <div class="pl" id="pl-y"><div class="pt">Deflection<span>at the required I, positive down</span></div><canvas id="cy"></canvas></div>
+   <div class="pl" id="pl-m"><div class="pt">Bending moment<span>sagging positive</span></div><canvas id="cm"></canvas></div>
+   <div class="pl" id="pl-v"><div class="pt">Shear force</div><canvas id="cv"></canvas></div>
   </div>
   <div class="note">Supports are triangles at x = 0, l, 2l, and so on. Hinges are open circles. Self-weight of the section is not included in w.</div>
 </section>
@@ -304,16 +309,17 @@ function setUnits(){
 const MT={a1:{E:[10000,68.9],Fy:[35,240]},a2:{E:[10000,68.9],Fy:[16,110]},s50:{E:[29000,200],Fy:[50,345]},s36:{E:[29000,200],Fy:[36,250]}};
 function bmatSel(quiet){const m=$('bmat').value,i=sys=='US'?0:1;if(m!='cu'){$('bE').value=MT[m].E[i];$('bFy').value=MT[m].Fy[i];}if(!quiet)calc();}
 function matSel(){const m=$('mat').value,i=sys=='US'?0:1;if(m!='cu'){$('E').value=MT[m].E[i];$('Fy').value=MT[m].Fy[i];}calc();}
-function plot(cv,xs,ys,total,l,unit,flip,hi,pdf){
+function plot(cv,xs,ys,total,l,unit,flip,hi,pdf,cvar){
   const dpr=pdf?2:(window.devicePixelRatio||1),W=pdf?700:cv.clientWidth,H=pdf?220:cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
   const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);if(pdf){g.fillStyle='#fff';g.fillRect(0,0,W,H);}
-  const cs=pdf?{getPropertyValue:k=>({'--mute':'#444','--line':'#bbb','--plot':'#1f5f8b','--card':'#fff'})[k]}:getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--mute').trim(),line=cs.getPropertyValue('--line').trim(),col=cs.getPropertyValue('--plot').trim();
+  const cs=pdf?{getPropertyValue:k=>({'--mute':'#444','--line':'#bbb','--plot':'#1f5f8b','--p1':'#1f5f8b','--p2':'#c2510f','--p3':'#15803d','--card':'#fff'})[k]}:getComputedStyle(document.documentElement),ink=cs.getPropertyValue('--mute').trim(),line=cs.getPropertyValue('--line').trim(),col=cs.getPropertyValue(cvar||'--plot').trim();
   const pl=54,pr=10,pt=12,pb=12,mx=Math.max(...ys.map(Math.abs))||1;
   const X=x=>pl+(W-pl-pr)*x/total, Y=v=>(H/2)+(flip?1:-1)*(H/2-pt-6)*v/mx;
   g.strokeStyle=line;g.lineWidth=1;g.beginPath();g.moveTo(pl,H/2);g.lineTo(W-pr,H/2);g.stroke();
   g.fillStyle=ink;g.font='11px system-ui';g.textAlign='right';g.textBaseline='middle';
   g.fillText(fmt(mx,3),pl-6,Y(mx));g.fillText('0',pl-6,H/2);g.fillText(fmt(-mx,3),pl-6,Y(-mx));
   g.textAlign='left';g.fillText(unit,4,H-4);
+  g.fillStyle=col;g.globalAlpha=0.13;g.beginPath();g.moveTo(X(xs[0]),H/2);xs.forEach((x,i)=>g.lineTo(X(x),Y(ys[i])));g.lineTo(X(xs[xs.length-1]),H/2);g.closePath();g.fill();g.globalAlpha=1;
   g.strokeStyle=col;g.lineWidth=2;g.beginPath();xs.forEach((x,i)=>i?g.lineTo(X(x),Y(ys[i])):g.moveTo(X(x),Y(ys[i])));g.stroke();
   g.fillStyle=ink;g.strokeStyle=ink;g.lineWidth=1;
   Array.from({length:cur.N+1},(_,i)=>i*l).forEach(x=>{g.beginPath();g.moveTo(X(x),H/2);g.lineTo(X(x)-5,H/2+9);g.lineTo(X(x)+5,H/2+9);g.closePath();g.fill();});
@@ -343,7 +349,7 @@ function calc(){
   // plots, y scaled to required I
   const yReal=r.y.map(v=>-v/(Em*Ireq));
   const xs=r.xs,cmf=sys=='SI'?1e-6:1/12,cvf=sys=='SI'?1e-3:1;
-  plots=[{id:'cy',ys:yReal,unit:s.D,flip:true},{id:'cm',ys:r.M.map(v=>v*cmf),unit:sys=='SI'?'kN·m':'kip·ft',flip:true},{id:'cv',ys:r.V.map(v=>v*cvf),unit:F,flip:false}];
+  plots=[{id:'cy',ys:yReal,unit:s.D,flip:true,c:'--p1'},{id:'cm',ys:r.M.map(v=>v*cmf),unit:sys=='SI'?'kN·m':'kip·ft',flip:true,c:'--p2'},{id:'cv',ys:r.V.map(v=>v*cvf),unit:F,flip:false,c:'--p3'}];
   cur={xs,total:r.total,L,N:r.N};drawAll();showHover();
   // section check (always on), with an optional reinforcing bar
   const sh=$('shape').value,ax=$('axis').value,stf=$('stf').checked,out=$('secOut'),sU=sys=='US'?'ksi':'MPa';
@@ -388,10 +394,10 @@ $('lim').addEventListener('change',calc);$('stf').addEventListener('change',calc
 $('bmat').addEventListener('change',()=>bmatSel());
 ['bE','bFy'].forEach(i=>$(i).addEventListener('input',()=>{$('bmat').value='cu';calc()}));
 window.addEventListener('resize',calc);
-function drawAll(){if(!cur)return;plots.forEach(p=>plot($(p.id),cur.xs,p.ys,cur.total,cur.L,p.unit,p.flip,hov));}
+function drawAll(){if(!cur)return;plots.forEach(p=>plot($(p.id),cur.xs,p.ys,cur.total,cur.L,p.unit,p.flip,hov,false,p.c));}
 function showHover(){const s=SYS[sys],h=$('hover');
  if(hov<0||!cur){h.innerHTML='<span class="note">Hover or touch a plot to read values at that point.</span>';return;}
- h.innerHTML=`<span><b>x</b> ${fmt(cur.xs[hov]/s.lf)} ${s.L}</span><span><b>Deflection</b> ${fmt(plots[0].ys[hov])} ${s.D} (down +)</span><span><b>Moment</b> ${fmt(plots[1].ys[hov])} ${plots[1].unit}</span><span><b>Shear</b> ${fmt(plots[2].ys[hov])} ${plots[2].unit}</span>`;}
+ h.innerHTML=`<span><b>x</b> ${fmt(cur.xs[hov]/s.lf)} ${s.L}</span><span class="h1"><b>Deflection</b> ${fmt(plots[0].ys[hov])} ${s.D} (down +)</span><span class="h2"><b>Moment</b> ${fmt(plots[1].ys[hov])} ${plots[1].unit}</span><span class="h3"><b>Shear</b> ${fmt(plots[2].ys[hov])} ${plots[2].unit}</span>`;}
 function move(e){if(!cur)return;const rc=e.currentTarget.getBoundingClientRect(),t=e.touches?e.touches[0]:e,x=(t.clientX-rc.left-54)/(rc.width-64)*cur.total;let b=0,bd=1e99;
  cur.xs.forEach((v,i)=>{const d=Math.abs(v-x);if(d<bd-1e-9){bd=d;b=i}});hov=b;drawAll();showHover();}
 function leave(){hov=-1;drawAll();showHover();}
@@ -445,7 +451,7 @@ async function savePdf(){
  if(!DL||!cur)return;
  try{
   const defs=['Deflection at the required I (positive down)','Bending moment (sagging positive)','Shear force'],imgs=[];
-  defs.forEach((t,i)=>{const c=document.createElement('canvas'),p=plots[i];plot(c,cur.xs,p.ys,cur.total,cur.L,p.unit,p.flip,-1,true);
+  defs.forEach((t,i)=>{const c=document.createElement('canvas'),p=plots[i];plot(c,cur.xs,p.ys,cur.total,cur.L,p.unit,p.flip,-1,true,p.c);
    const b=atob(c.toDataURL('image/jpeg',0.92).split(',')[1]),d=new Uint8Array(b.length);for(let k=0;k<b.length;k++)d[k]=b.charCodeAt(k);imgs.push({d,w:c.width,h:c.height});});
   let c2='BT /F2 13 Tf 40 750 Td (Beam diagrams) Tj ET\n',y=732;
   defs.forEach((t,i)=>{c2+=`BT /F1 10 Tf 40 ${y} Td (${asc(t)}) Tj ET\n`;y-=6;c2+=`q 532 0 0 167 40 ${y-167} cm /Im${i} Do Q\n`;y-=189;});
