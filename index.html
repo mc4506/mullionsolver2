@@ -107,6 +107,7 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
    <div id="dims" class="row"></div>
    <h2 style="margin-top:16px">Reinforcing bar (stiffener)</h2>
    <label for="stf"><input id="stf" type="checkbox" style="width:auto;margin-right:6px">Add a reinforcing bar to stiffen the section</label>
+   <div id="stfNA" class="note" hidden>A reinforcing bar can be added to a rectangular pipe, circular pipe or C channel, where it fits inside the section.</div>
    <div id="stfBox" hidden>
     <label for="bmat">Bar material</label>
     <select id="bmat"><option value="s50">Steel, Fy = 50 ksi</option><option value="s36" selected>Steel, Fy = 36 ksi</option><option value="a1">6061-T6 aluminum</option><option value="a2">6063-T5 aluminum</option><option value="cu">Custom values</option></select>
@@ -120,7 +121,7 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
     </div>
     <label for="by">Bar centroid offset from mid-depth (<span class="uDim">in</span>, + toward top)</label><input id="by" type="number" step="any" value="0">
     <div id="byRange" class="note"></div>
-    <div class="note">The bar runs the full length of the beam and is fully connected, so the section and bar bend together (transformed section, n = bar E / section E). Bar depth is measured along the section depth and cannot exceed it; bar width cannot exceed the section width. The bar is centered across the width and its area is added to the section (it is assumed to sit in a cavity or against the section, not overlap it). The section alone carries the shear, and the lateral-torsional buckling check uses the section alone with its share of the moment.</div>
+    <div class="note">Non-composite: the bar runs the full length of the beam inside the section but is not shear-connected to it, so each part bends about its own centroid. Effective I = I section + n × I bar (n = bar E / section E), and the moment divides between them in proportion to stiffness. The bar must fit inside the clear opening: inside a tube or pipe, or between the flanges of a channel against the web. Bar depth is measured along the section depth. The offset positions the bar within the opening; it does not change the stiffness. The section alone carries the shear (conservative).</div>
    </div>
    <div id="secOut"></div>
   </div>
@@ -199,29 +200,34 @@ function props0(sh,v,ax){
   }
   return {I:ax=='x'?Ix:Iy,Ix,Iy,A};
 }
-/* overall depth and width of the section, and the offset of its centroid from mid-depth (+ toward top / T flange) and from mid-width */
-function outline(sh,v,p){
-  const {bf,tf,d,tw,b,h,B,H,D}=v;
-  if(sh=='I')return {Dd:d,Bw:bf,ey:0,ex:0};
-  if(sh=='T'){const hw=d-tf,Af=bf*tf,Aw=tw*hw,yc=(Af*tf/2+Aw*(tf+hw/2))/p.A;return {Dd:d,Bw:bf,ey:d/2-yc,ex:0};}
-  if(sh=='C'){const hw=d-2*tf,xc=(bf*bf*tf+hw*tw*tw/2)/p.A;return {Dd:d,Bw:bf,ey:0,ex:xc-bf/2};}
-  if(sh=='bar')return {Dd:h,Bw:b,ey:0,ex:0};
-  if(sh=='rpipe')return {Dd:H,Bw:B,ey:0,ex:0};
-  return {Dd:D,Bw:D,ey:0,ex:0};
+/* clear opening a reinforcing bar can sit in, or null if the shape has none.
+   Dd = clear depth, Bw = clear width, ri = inner radius for a circular pipe */
+function cavity(sh,v){
+  const {bf,tf,d,tw,B,H,t,D}=v;
+  if(sh=='rpipe')return {Dd:H-2*t,Bw:B-2*t};
+  if(sh=='cpipe')return {Dd:D-2*t,Bw:D-2*t,ri:D/2-t};
+  if(sh=='C')return {Dd:d-2*tf,Bw:bf-tw};
+  return null;
 }
-/* transformed section: section plus a bar (width bw, depth bh, centroid offset by from mid-depth, centered across the width), n = E bar / E section.
-   Returns I in section-material units, extreme-fiber distances for section and bar, and the moment share carried by the section. */
-function composite(sh,v,ax,p,bar,n){
-  const o=outline(sh,v,p),{bw,bh,by}=bar,tol=1e-9*o.Dd;
+/* largest allowed offset of the bar centroid from mid-depth, or -1 if the bar does not fit */
+function maxOffset(cv,bw,bh){
+  if(bw>cv.Bw+1e-9*cv.Bw)return -1;
+  const half=cv.ri?Math.sqrt(Math.max(0,cv.ri**2-(bw/2)**2)):cv.Dd/2;
+  return half-bh/2>=-1e-9*cv.Dd?Math.max(0,half-bh/2):-1;
+}
+/* non-composite section + bar: each bends about its own centroid.
+   I = Ih + n Ib (in section-material units); section moment share = Ih / I; bar stress = n M cb / I */
+function stiffened(sh,v,ax,p,bar,n){
+  const cv=cavity(sh,v),{bw,bh,by}=bar;
+  if(!cv)return {e:'This shape has no opening for a reinforcing bar.'};
   if(!(bw>0&&bh>0))return {e:'Enter a positive bar width and depth.'};
   if(!(n>0))return {e:'Enter a positive bar E.'};
-  if(bh>o.Dd+tol)return {e:`Bar depth (${fmt(bh)}) cannot exceed the section depth (${fmt(o.Dd)}).`};
-  if(bw>o.Bw+tol)return {e:`Bar width (${fmt(bw)}) cannot exceed the section width (${fmt(o.Bw)}).`};
-  if(Math.abs(by)+bh/2>o.Dd/2+tol)return {e:`The bar must stay within the section depth: offset must be between ${fmt(-(o.Dd-bh)/2)} and ${fmt((o.Dd-bh)/2)}.`};
-  const X=ax=='x',Ab=bw*bh,nA=n*Ab,A=p.A;
-  const eh=X?o.ey:o.ex,eb=X?by:0,Ib=X?bw*bh**3/12:bh*bw**3/12,Ih=X?p.Ix:p.Iy,half=(X?o.Dd:o.Bw)/2,hb=(X?bh:bw)/2;
-  const zc=(A*eh+nA*eb)/(A+nA),IhC=Ih+A*(eh-zc)**2,IbC=n*(Ib+Ab*(eb-zc)**2),I=IhC+IbC;
-  return {I,IhC,IbC,ch:half+Math.abs(zc),cb:Math.abs(eb-zc)+hb,zc,share:IhC/I,Ab};
+  if(bw>cv.Bw*(1+1e-9))return {e:`Bar width (${fmt(bw)}) cannot exceed the clear width inside the section (${fmt(cv.Bw)}).`};
+  const mo=maxOffset(cv,bw,bh);
+  if(mo<0)return {e:cv.ri?`The bar does not fit inside the pipe: with width ${fmt(bw)} the depth can be at most ${fmt(2*Math.sqrt(Math.max(0,cv.ri**2-(bw/2)**2)))}.`:`Bar depth (${fmt(bh)}) cannot exceed the clear depth inside the section (${fmt(cv.Dd)}).`};
+  if(Math.abs(by)>mo*(1+1e-9)+1e-12)return {e:`The bar must stay inside the section: offset must be between ${fmt(-mo)} and ${fmt(mo)}.`};
+  const X=ax=='x',Ih=p.I,Ib=X?bw*bh**3/12:bh*bw**3/12,I=Ih+n*Ib;
+  return {I,Ih,Ib,nIb:n*Ib,ch:p.c,cb:(X?bh:bw)/2,share:Ih/I,Ab:bw*bh,mo,cv};
 }
 const fmt=(x,n=4)=>Number.isFinite(x)?(Math.abs(x)>=1e6||(x!==0&&Math.abs(x)<1e-3)?x.toExponential(3):(+x.toPrecision(n)).toString()):'–';
 const kv=(k,v)=>`<div class="kv"><span>${k}</span><span>${v}</span></div>`;
@@ -240,7 +246,7 @@ function setUnits(){
   document.querySelectorAll('.uS').forEach(e=>e.textContent=sys=='US'?'ksi':'MPa');
   document.querySelectorAll('.uDim').forEach(e=>e.textContent=s.dim);
   $('l').value=s.def.l;$('Lb').value=s.def.l;$('a').value=s.def.a;$('w').value=s.def.w;$('d').value=s.def.d;
-  const k=sys=='US'?1/25.4:1;$('bw').value=+(12*k).toPrecision(3);$('bh').value=+(100*k).toPrecision(3);$('by').value=0;
+  const k=sys=='US'?1/25.4:1;$('bw').value=+(12*k).toPrecision(3);$('bh').value=+(60*k).toPrecision(3);$('by').value=0;
   buildDims();bmatSel(true);matSel();
 }
 const MT={a1:{E:[10000,68.9],Fy:[35,240]},a2:{E:[10000,68.9],Fy:[16,110]},s50:{E:[29000,200],Fy:[50,345]},s36:{E:[29000,200],Fy:[36,250]}};
@@ -296,11 +302,12 @@ function calc(){
   if(!(+$('Fy').value>0&&+$('om').value>0)){out.innerHTML='<div class="err">Enter Fy and the safety factor.</div>';return;}
   const Fy=+$('Fy').value,om=+$('om').value,Mm=Math.max(Math.abs(r.Mpos),Math.abs(r.Mneg));
   let It=p.I,ch=p.c,cp=null,bFy=0,n=0;
-  if(stf){
-    const bar={bw:+$('bw').value,bh:+$('bh').value,by:+$('by').value},o=outline(sh,v,p);
-    if(bar.bh>0&&bar.bh<=o.Dd)$('byRange').textContent=`Allowed offset: ${fmt(-(o.Dd-bar.bh)/2)} to ${fmt((o.Dd-bar.bh)/2)} ${s.dim} (section depth ${fmt(o.Dd)} ${s.dim}, width ${fmt(o.Bw)} ${s.dim}).`;
+  const cv=cavity(sh,v);$('stfNA').hidden=!(stf&&!cv);if(!cv)$('stfBox').hidden=true;
+  if(stf&&cv){
+    const bar={bw:+$('bw').value,bh:+$('bh').value,by:+$('by').value},mo=bar.bw>0&&bar.bh>0?maxOffset(cv,bar.bw,bar.bh):-1;
+    $('byRange').textContent=`Clear opening: depth ${fmt(cv.Dd)} ${s.dim}, width ${fmt(cv.Bw)} ${s.dim}`+(cv.ri?' (round)':'')+(mo>=0?`. Allowed offset: ${fmt(-mo)} to ${fmt(mo)} ${s.dim}.`:'.');
     n=(+$('bE').value)/E;bFy=+$('bFy').value;
-    cp=composite(sh,v,ax,p,bar,n);
+    cp=stiffened(sh,v,ax,p,bar,n);
     if(cp.e){out.innerHTML=`<div class="err">${cp.e}</div>`;return;}
     if(!(bFy>0)){out.innerHTML='<div class="err">Enter the bar yield Fy.</div>';return;}
     It=cp.I;ch=cp.ch;
@@ -308,10 +315,10 @@ function calc(){
   const ok=It>=Ireq,dAct=yu/(Em*It),sg=Mm*ch/It,tu=r.Vmax/p.Av,Fb=Fy/om,Fv=0.6*Fy/om,sOk=sg<=Fb,tOk=tu<=Fv;
   const sgb=cp?n*Mm*cp.cb/It:0,Fbb=bFy/om,bOk=!cp||sgb<=Fbb;
   const lt=ltbCheck(sh,v,ax,p,Em,Fy,(+$('Lb').value)*s.lf,+$('Cb').value||1,cp?Mm*cp.share:Mm,om),lOk=lt.ok!==false,all=ok&&sOk&&tOk&&bOk&&lOk;
-  const IL=cp?'I provided (section + bar, transformed to section material)':'I provided';
+  const IL=cp?'I provided, I section + n × I bar':'I provided';
   out.innerHTML=`<div class="badge ${all?'pass':'fail'}">${all?'PASS: deflection and stress OK':'FAIL: '+[!ok&&'deflection',!sOk&&'bending stress',!bOk&&'bar bending stress',!tOk&&'shear stress',!lOk&&'lateral-torsional buckling'].filter(Boolean).join(', ')+' exceeded'}</div>`+
     kv(IL,fmt(It)+' '+s.I)+
-    (cp?kv('I of section alone (own axis)',fmt(p.I)+' '+s.I)+kv('Stiffness added by bar',fmt(It-p.I)+' '+s.I+' (+'+fmt((It/p.I-1)*100,3)+'%)')+kv('Modular ratio n (bar E / section E)',fmt(n,3))+kv('Neutral axis shift from section centroid',fmt(Math.abs(cp.zc-(ax=='x'?outline(sh,v,p).ey:outline(sh,v,p).ex)),3)+' '+s.dim):'')+
+    (cp?kv('I section',fmt(cp.Ih)+' '+s.I)+kv('I bar (own axis)',fmt(cp.Ib)+' '+s.I)+kv('Modular ratio n (bar E / section E)',fmt(n,3))+kv('n × I bar (stiffness added)',fmt(cp.nIb)+' '+s.I+' (+'+fmt(cp.nIb/cp.Ih*100,3)+'%)'):'')+
     kv('I required',fmt(Ireq)+' '+s.I)+kv('Ratio required / provided',fmt(Ireq/It,3))+
     kv('Max deflection with section',fmt(dAct)+' '+s.D)+kv('Deflection limit',fmt(lim)+' '+s.D)+
     kv(cp?'Section bending stress (M c / I)':'Bending stress (M c / I)',fmt(sg)+' '+sU+(sOk?' OK':' exceeds'))+kv('Allowable bending stress',fmt(Fb)+' '+sU)+
@@ -357,7 +364,7 @@ function pdfText(){
   if(h)T(h.textContent,11,1);
   else{T('Section check: '+$('shape').selectedOptions[0].text+', '+$('axis').selectedOptions[0].text,11,1);
    T(SH[$('shape').value].f.map(([i,lab])=>lab+' '+$('s_'+i).value).join(', ')+' ('+s.dim+')',10,0,50);
-   if($('stf').checked){T('Reinforcing bar: '+$('bmat').selectedOptions[0].text+', E = '+$('bE').value+' '+s.E+', Fy = '+$('bFy').value+' '+(sys=='US'?'ksi':'MPa'),10,0,50);
+   if($('stf').checked&&cavity($('shape').value,Object.fromEntries(SH[$('shape').value].f.map(([i])=>[i,+$('s_'+i).value])))){T('Reinforcing bar (non-composite): '+$('bmat').selectedOptions[0].text+', E = '+$('bE').value+' '+s.E+', Fy = '+$('bFy').value+' '+(sys=='US'?'ksi':'MPa'),10,0,50);
     T('Bar width '+$('bw').value+', depth '+$('bh').value+', centroid offset from mid-depth '+$('by').value+' ('+s.dim+', + toward top)',10,0,50);}
    const bd=e.querySelector('.badge');if(bd)T(bd.textContent,10,1,50);}
   e.querySelectorAll('.kv').forEach(k=>T(k.children[0].textContent+': '+k.children[1].textContent,10,0,50));y-=6;});
