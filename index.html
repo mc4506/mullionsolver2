@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Hinged beam: required moment of inertia</title>
+<title>Mullion Solver 2.0: Continuous Hinged Beam Solver</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f5f8b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Hinged Beam">
+<meta name="apple-mobile-web-app-title" content="Mullion 2.0">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <script>
 if ('serviceWorker' in navigator) {
@@ -71,7 +71,7 @@ button{font:inherit;color:var(--bg);background:var(--acc);border:0;border-radius
 </head>
 <body>
 <main>
-<h1>Hinged continuous beam: required moment of inertia</h1>
+<h1>Mullion Solver 2.0: Continuous Hinged Beam Solver</h1>
 <p class="sub">Equal spans of length l, hinges at l + a, 2l + a, and so on (one fewer than the number of spans), overhang a past the last support, uniform load w over the full length. A single span is simply supported at x = 0 and x = l, with the overhang a past the second support.</p>
 
 <div class="grid">
@@ -451,7 +451,7 @@ const asc=s=>String(s).replace(/⁴/g,'^4').replace(/²/g,'^2').replace(/[·–]
 function pdfText(){
  const s=SYS[sys];let c='',y=750;
  const T=(t,sz=10,b=0,x=40)=>{c+=`BT /F${b?2:1} ${sz} Tf ${x} ${y} Td (${asc(t)}) Tj ET\n`;y-=sz+4;};
- T('Hinged continuous beam: required moment of inertia',15,1);y-=4;
+ T('Mullion Solver 2.0: Continuous Hinged Beam Solver',15,1);y-=4;
  T(($('N').value==1?'1 span':$('N').value+' spans')+', span l = '+$('l').value+' '+s.L+',  overhang a = '+$('a').value+' '+s.L+',  load w = '+$('w').value+' '+s.W);
  T('E = '+$('E').value+' '+s.E+' ('+$('mat').selectedOptions[0].text+')');
  T('Fy = '+$('Fy').value+' '+(sys=='US'?'ksi':'MPa')+', safety factor = '+$('om').value+' (allowable bending = Fy/factor, shear = 0.6 Fy/factor)');

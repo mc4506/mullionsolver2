@@ -1,6 +1,6 @@
 {
-  "name": "Hinged Beam Solver",
-  "short_name": "Hinged Beam",
+  "name": "Mullion Solver 2.0: Continuous Hinged Beam Solver",
+  "short_name": "Mullion 2.0",
   "description": "Calculate required moment of inertia for hinged continuous beams.",
   "start_url": "./",
   "scope": "./",
